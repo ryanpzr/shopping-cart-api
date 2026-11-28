@@ -620,6 +620,7 @@ paths:
   # Auth ─────────────────────────────────────────────────────────────────────
   /auth/register:
     post:
+      operationId: registerUser
       tags: [Auth]
       summary: Register a new user
       security: []
@@ -655,6 +656,7 @@ paths:
 
   /auth/login:
     post:
+      operationId: loginUser
       tags: [Auth]
       summary: Authenticate and receive a JWT
       security: []
@@ -696,6 +698,7 @@ paths:
   # User — Client ────────────────────────────────────────────────────────────
   /users/me:
     get:
+      operationId: getMyProfile
       tags: [User]
       summary: Get own profile
       security:
@@ -715,6 +718,7 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
     put:
+      operationId: updateMyProfile
       tags: [User]
       summary: Update own profile (name and/or email)
       security:
@@ -768,6 +772,7 @@ paths:
   # User — Admin ─────────────────────────────────────────────────────────────
   /admin/users:
     get:
+      operationId: listUsers
       tags: [Admin]
       summary: List all users (paginated)
       security:
@@ -806,6 +811,7 @@ paths:
 
   /admin/users/{id}:
     get:
+      operationId: getUser
       tags: [Admin]
       summary: Get user by ID
       security:
@@ -850,6 +856,7 @@ paths:
 
   /admin/users/{id}/ban:
     patch:
+      operationId: banUser
       tags: [Admin]
       summary: Ban a user
       security:
@@ -888,6 +895,7 @@ paths:
 
   /admin/users/{id}/timeout:
     patch:
+      operationId: timeoutUser
       tags: [Admin]
       summary: Temporarily restrict a user
       security:
@@ -952,6 +960,7 @@ paths:
 
   /admin/users/{id}/unban:
     patch:
+      operationId: unbanUser
       tags: [Admin]
       summary: Remove ban or timeout from a user
       security:
@@ -990,6 +999,7 @@ paths:
 
   /admin/users/{id}/activity:
     get:
+      operationId: getUserActivityLog
       tags: [Admin]
       summary: Get the activity log of a user
       description: >-
@@ -1058,6 +1068,7 @@ paths:
   # Products ─────────────────────────────────────────────────────────────────
   /products:
     get:
+      operationId: listProducts
       tags: [Products]
       summary: List active products (public)
       security: []
@@ -1137,6 +1148,7 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
     post:
+      operationId: createProduct
       tags: [Products]
       summary: Create a product
       security:
@@ -1194,6 +1206,7 @@ paths:
 
   /products/{id}:
     get:
+      operationId: getProduct
       tags: [Products]
       summary: Get product by ID (public)
       security: []
@@ -1225,6 +1238,7 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
     put:
+      operationId: updateProduct
       tags: [Products]
       summary: Update a product (partial — owner only)
       security:
@@ -1279,6 +1293,7 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
     delete:
+      operationId: deleteProduct
       tags: [Products]
       summary: Delete a product (owner or admin)
       security:
@@ -1330,6 +1345,7 @@ paths:
 
   /products/{id}/status:
     patch:
+      operationId: toggleProductStatus
       tags: [Products]
       summary: Toggle product visibility (owner only)
       security:
@@ -1388,6 +1404,7 @@ paths:
   # Cart ─────────────────────────────────────────────────────────────────────
   /carts/me:
     get:
+      operationId: getMyCart
       tags: [Cart]
       summary: Get the active cart (created on first use)
       security:
@@ -1408,6 +1425,7 @@ paths:
 
   /carts/me/items:
     post:
+      operationId: addCartItem
       tags: [Cart]
       summary: Add a product to the cart
       description: >-
@@ -1468,6 +1486,7 @@ paths:
           type: integer
         example: 10
     patch:
+      operationId: updateCartItem
       tags: [Cart]
       summary: Change an item's quantity
       description: Keeps the price snapshot. Use DELETE to remove the item.
@@ -1511,6 +1530,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
+      operationId: removeCartItem
       tags: [Cart]
       summary: Remove an item from the cart
       security:
@@ -1543,6 +1563,7 @@ paths:
 
   /carts/me/checkout:
     post:
+      operationId: checkoutCart
       tags: [Cart]
       summary: Check out the active cart
       description: >-
@@ -1591,6 +1612,7 @@ paths:
   # Orders ───────────────────────────────────────────────────────────────────
   /orders/me:
     get:
+      operationId: listMyOrders
       tags: [Orders]
       summary: List my orders
       description: The authenticated user's orders, newest first, with their items.
@@ -1641,6 +1663,7 @@ paths:
           type: integer
         example: 55
     get:
+      operationId: getOrder
       tags: [Orders]
       summary: Get an order (owner or admin)
       security:
@@ -1686,6 +1709,7 @@ paths:
           type: integer
         example: 55
     patch:
+      operationId: cancelOrder
       tags: [Orders]
       summary: Cancel my order
       description: >-
@@ -1740,6 +1764,7 @@ paths:
           type: integer
         example: 55
     patch:
+      operationId: updateOrderStatus
       tags: [Orders]
       summary: Change an order's status (admin)
       description: >-

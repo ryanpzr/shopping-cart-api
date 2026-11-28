@@ -1,0 +1,8 @@
+extends:
+  - recommended
+
+rules:
+  # The server list is for trying the API from a local docker-compose stack.
+  no-server-example.com: off
+  # No license has been chosen for this repository yet.
+  info-license: off
