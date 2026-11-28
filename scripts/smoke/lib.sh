@@ -2,7 +2,7 @@
 # Shared helpers of the smoke tests. Source it; do not run it.
 #
 # The smokes talk to the real docker-compose stack (API, PostgreSQL and, for the
-# activity log, Kafka, Debezium and MongoDB), so they need Docker and curl.
+# activity log, Kafka, Debezium and MongoDB), so they need Docker, curl and (users.sh) openssl, and run from the repository root.
 #
 #   API   base URL of the API (default http://localhost:8080/api/v1)
 #

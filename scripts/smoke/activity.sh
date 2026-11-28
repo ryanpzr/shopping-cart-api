@@ -38,7 +38,7 @@ check "event_id index is unique" true "$(mongo_eval 'db.activity_logs.getIndexes
 
 S0=$(user Seller seller@example.com); B0=$(user Buyer buyer@example.com); user Root root@example.com >/dev/null
 S_ID=$(uid seller@example.com); B_ID=$(uid buyer@example.com); A_ID=$(uid root@example.com)
-sql "UPDATE users SET role='admin' WHERE id=$A_ID" >/dev/null
+make_admin root@example.com
 check "registration emits no event" 0 "$(sql "SELECT count(*) FROM outbox_events")"
 
 echo "== the seven actions"

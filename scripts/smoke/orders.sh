@@ -13,7 +13,7 @@ order() { req POST /carts/me/items "$1" "{\"product_id\":$2,\"quantity\":$3}" >/
 
 S=$(user Seller seller@example.com); B=$(user Buyer buyer@example.com); C=$(user Carol carol@example.com)
 user Root root@example.com >/dev/null
-sql "UPDATE users SET role='admin' WHERE email='root@example.com'" >/dev/null
+make_admin root@example.com
 req POST /auth/login "" "{\"email\":\"root@example.com\",\"password\":\"$PW\"}"; ADMIN=$(field token)
 
 P1=$(product '{"title":"Keyboard","price":199.90,"discount_percentage":15,"quantity":10}')

@@ -16,7 +16,7 @@ req POST /auth/register "" '{"name":"X","email":"x@example.com","password":"Sm0k
 check "register ignores role in body" client "$(field role)"; X_ID=$(field id)
 req POST /auth/register "" "{\"name\":\"Bob\",\"email\":\"bob@example.com\",\"password\":\"$PW\"}"; BOB_ID=$(field id)
 req POST /auth/register "" "{\"name\":\"Root\",\"email\":\"root@example.com\",\"password\":\"$PW\"}"; ADMIN_ID=$(field id)
-sql "UPDATE users SET role='admin' WHERE id=$ADMIN_ID" >/dev/null
+make_admin root@example.com
 stored=$(sql "SELECT password_hash FROM users WHERE id=$ALICE_ID" | cut -c1-4)
 check "  password stored as bcrypt hash" '$2a$' "$stored"
 
@@ -66,8 +66,8 @@ req GET "/admin/users/$BOB_ID/activity" "$ADMIN"; check "activity log without th
 echo "== admin: ban / timeout / unban"
 req PATCH "/admin/users/$BOB_ID/ban" "$ADMIN";  check "ban" 200 "$CODE"; check "  status" banned "$(field status)"
 req POST /auth/login "" "{\"email\":\"bob@example.com\",\"password\":\"$PW\"}"; check "banned user cannot log in" 403 "$CODE"
-req GET /users/me "$BOB";                   observe "banned user's existing token on /users/me" "$CODE"; BANNED_TOKEN_CODE=$CODE
-req POST /products "$BOB" '{"title":"Banned item","price":10,"quantity":1}'; observe "banned user's existing token creates a product" "$CODE"; BANNED_CREATE_CODE=$CODE
+req GET /users/me "$BOB";                   observe "banned user's existing token on /users/me" "$CODE"
+req POST /products "$BOB" '{"title":"Banned item","price":10,"quantity":1}'; observe "banned user's existing token creates a product" "$CODE"
 req PATCH "/admin/users/$BOB_ID/ban" "$ADMIN";  observe "ban an already banned user" "$CODE"
 req PATCH "/admin/users/$BOB_ID/unban" "$ADMIN"; check "unban" 200 "$CODE"; check "  status" active "$(field status)"
 req POST /auth/login "" "{\"email\":\"bob@example.com\",\"password\":\"$PW\"}"; check "unbanned user can log in" 200 "$CODE"
@@ -78,7 +78,7 @@ req PATCH "/admin/users/$BOB_ID/timeout" "$ADMIN" '{}';                  check "
 sql "UPDATE users SET timeout_until = NOW() - INTERVAL '1 minute' WHERE id=$BOB_ID" >/dev/null
 req POST /auth/login "" "{\"email\":\"bob@example.com\",\"password\":\"$PW\"}"; check "login after timeout expired" 200 "$CODE"
 req PATCH /admin/users/99999/ban "$ADMIN";  check "ban missing user" 404 "$CODE"
-req PATCH "/admin/users/$ADMIN_ID/ban" "$ADMIN"; observe "admin bans themself" "$CODE"; SELF_BAN=$CODE
+req PATCH "/admin/users/$ADMIN_ID/ban" "$ADMIN"; observe "admin bans themself" "$CODE"
 sql "UPDATE users SET status='active', timeout_until=NULL WHERE id=$ADMIN_ID" >/dev/null
 
 echo "== cross-module: product owned by a user who is later banned"

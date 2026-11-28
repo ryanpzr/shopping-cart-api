@@ -10,7 +10,7 @@ B=$(user "Seller B" b@example.com)
 # Admins are not created through the API: register, promote in the database, then log in again.
 user Admin admin@example.com >/dev/null
 make_admin admin@example.com
-req POST /auth/login "" '{"email":"admin@example.com","password":"Sm0ke-test-pass!"}'; ADMIN=$(field token)
+req POST /auth/login "" '{"email":"admin@example.com","password":"'$PW'"}'; ADMIN=$(field token)
 
 echo "== create"
 req POST /products "" '{"title":"Lamp","price":30,"quantity":2}';                         check "create without token" 401 "$CODE"
