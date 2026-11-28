@@ -1,0 +1,65 @@
+name: Smoke
+
+# End-to-end smoke tests against the real docker-compose stack (scripts/smoke).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: Core (auth, users, products, cart, orders)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start the stack
+        run: |
+          echo "JWT_SECRET=$(openssl rand -base64 48)" > .env
+          docker compose up --build -d
+
+      - name: Run the smoke tests
+        run: sh scripts/smoke/run-all.sh core
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+
+  activity-log:
+    name: Activity log pipeline (outbox, Debezium, Kafka, MongoDB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start the stack with the activity-log profile
+        run: |
+          echo "JWT_SECRET=$(openssl rand -base64 48)" > .env
+          docker compose --profile activity-log up --build -d
+          # The connector is registered by a one-shot job: wait for it to finish.
+          for i in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Status}}' connector_init_sc)" = "exited" ] && break
+            sleep 5
+          done
+          docker compose --profile activity-log ps -a
+
+      - name: Run the activity log smoke test
+        run: sh scripts/smoke/run-all.sh activity
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose --profile activity-log logs --no-color
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose --profile activity-log down -v
