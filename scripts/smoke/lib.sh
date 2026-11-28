@@ -34,9 +34,9 @@ note() { printf '      %s\n' "$*"; }
 # req <method> <path> <token> <body>: sets CODE and BODY
 req() {
   if [ -n "$4" ]; then
-    out=$(curl -s -w '\n%{http_code}' -X "$1" -H "$J" ${3:+-H "Authorization: Bearer $3"} -d "$4" "$API$2")
+    out=$(curl -s --max-time 30 -w '\n%{http_code}' -X "$1" -H "$J" ${3:+-H "Authorization: Bearer $3"} -d "$4" "$API$2")
   else
-    out=$(curl -s -w '\n%{http_code}' -X "$1" ${3:+-H "Authorization: Bearer $3"} "$API$2")
+    out=$(curl -s --max-time 30 -w '\n%{http_code}' -X "$1" ${3:+-H "Authorization: Bearer $3"} "$API$2")
   fi
   CODE=$(printf '%s' "$out" | tail -n1)
   BODY=$(printf '%s' "$out" | sed '$d')
@@ -78,3 +78,10 @@ summary() {
   echo "passed: $pass  failed: $fail"
   [ "$fail" -eq 0 ]
 }
+
+# user <name> <email>: registers a client and prints its token
+user() { req POST /auth/register "" "{\"name\":\"$1\",\"email\":\"$2\",\"password\":\"$PW\"}"; field token; }
+# uid <email>: the user id
+uid() { sql "SELECT id FROM users WHERE email = '$1'"; }
+# make_admin <email>: admins are not created through the API, so promote in the database
+make_admin() { sql "UPDATE users SET role='admin' WHERE email = '$1'" >/dev/null; }

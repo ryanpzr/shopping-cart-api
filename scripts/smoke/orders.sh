@@ -5,7 +5,6 @@
 wait_for_api 90 || { echo "API is not up"; exit 1; }
 reset_db
 
-user() { req POST /auth/register "" "{\"name\":\"$1\",\"email\":\"$2\",\"password\":\"$PW\"}"; field token; }
 product() { req POST /products "$S" "$1"; field id; }
 stock() { sql "SELECT quantity FROM products WHERE id = $1"; }
 status_of() { sql "SELECT status FROM orders WHERE id = $1"; }

@@ -3,12 +3,10 @@
 #   docker compose --profile activity-log up --build -d
 # API -> outbox_events -> Debezium -> Kafka -> consumer -> MongoDB -> GET /admin/users/:id/activity
 . "$(dirname "$0")/lib.sh"
-export MSYS_NO_PATHCONV=1
+export MSYS_NO_PATHCONV=1   # Git Bash on Windows rewrites /opt/... paths passed to docker exec
 wait_for_api 90 || { echo "API is not up"; exit 1; }
 
-user() { req POST /auth/register "" "{\"name\":\"$1\",\"email\":\"$2\",\"password\":\"$PW\"}"; field token; }
 login() { req POST /auth/login "" "{\"email\":\"$1\",\"password\":\"$PW\"}"; field token; }
-uid() { sql "SELECT id FROM users WHERE email = '$1'"; }
 product() { req POST /products "$S" "$1"; field id; }
 first_type() { printf '%s' "$BODY" | grep -o '"event_type":"[a-z_]*"' | head -1 | cut -d'"' -f4; }
 last_type() { printf '%s' "$BODY" | grep -o '"event_type":"[a-z_]*"' | tail -1 | cut -d'"' -f4; }

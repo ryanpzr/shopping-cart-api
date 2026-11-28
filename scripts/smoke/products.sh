@@ -4,13 +4,12 @@
 wait_for_api 90 || { echo "API is not up"; exit 1; }
 reset_db
 
-token() { req POST /auth/register "" "{\"name\":\"$1\",\"email\":\"$2\",\"password\":\"Sm0ke-test-pass!\"}"; field token; }
 
-A=$(token "Seller A" a@example.com)
-B=$(token "Seller B" b@example.com)
+A=$(user "Seller A" a@example.com)
+B=$(user "Seller B" b@example.com)
 # Admins are not created through the API: register, promote in the database, then log in again.
-token Admin admin@example.com >/dev/null
-docker exec database_sc psql -q -U root -d shopping_cart -c "UPDATE users SET role='admin' WHERE email='admin@example.com'" >/dev/null
+user Admin admin@example.com >/dev/null
+make_admin admin@example.com
 req POST /auth/login "" '{"email":"admin@example.com","password":"Sm0ke-test-pass!"}'; ADMIN=$(field token)
 
 echo "== create"
@@ -72,29 +71,15 @@ req GET "/products/$P1";                       check "inactive product hidden fr
 req GET /products;                             check "inactive product hidden from list -> total" 2 "$(field total)"
 req PATCH "/products/$P1/status" "$A";         check "toggle back" 200 "$CODE"; check "  -> active" active "$(field status)"
 
-echo "== delete"
+echo "== delete (the guard for products with orders is covered by cart.sh and orders.sh)"
 req DELETE "/products/$P1" "$B";               check "delete by non-owner client" 403 "$CODE"
-req DELETE "/products/$P1" "$A";               check "delete by owner (no order tables yet)" 200 "$CODE"
+req DELETE "/products/$P1" "$A";               check "delete by owner (product in no order)" 200 "$CODE"
 req GET "/products/$P1";                       check "deleted product is gone" 404 "$CODE"
 req DELETE /products/99999 "$A";               check "delete missing id" 404 "$CODE"
 req POST /products "$B" '{"title":"Temp","price":5,"quantity":1}'; P4=$(field id)
 req DELETE "/products/$P4" "$ADMIN";           check "admin deletes another user's product" 200 "$CODE"
 
-echo "== order guard query (run directly; the API uses the NoOrders stub until Phase 3)"
-q="SELECT EXISTS (SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE oi.product_id = \$1 AND o.status = ANY(\$2))"
-out=$(docker exec -i database_sc psql -tA -U root -d shopping_cart <<SQL
-CREATE TEMP TABLE orders (id SERIAL PRIMARY KEY, status VARCHAR(15) NOT NULL);
-CREATE TEMP TABLE order_items (id SERIAL PRIMARY KEY, order_id INT, product_id INT NOT NULL);
-INSERT INTO orders (status) VALUES ('paid'), ('cancelled');
-INSERT INTO order_items (order_id, product_id) VALUES (1, 10), (2, 20);
-PREPARE has_orders(int, text[]) AS $q;
-EXECUTE has_orders(10, '{pending,paid,shipped}');
-EXECUTE has_orders(20, '{pending,paid,shipped}');
-SQL
-)
-check "  product in a paid order -> true" t "$(echo "$out" | grep -E "^[tf]$" | sed -n 1p)"
-check "  product only in a cancelled order -> false" f "$(echo "$out" | grep -E "^[tf]$" | sed -n 2p)"
-req DELETE "/products/$P3" "$B";               check "delete works while orders do not exist (NoOrders)" 200 "$CODE"
+req DELETE "/products/$P3" "$B";               check "delete of a product that is in no order" 200 "$CODE"
 
 echo "== schema keeps only the structural discount check"
 c=$(docker exec database_sc psql -tA -U root -d shopping_cart -c "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname='products_discount_percentage_check'")

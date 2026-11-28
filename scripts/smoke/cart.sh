@@ -4,9 +4,7 @@
 wait_for_api 90 || { echo "API is not up"; exit 1; }
 reset_db
 
-user() { req POST /auth/register "" "{\"name\":\"$1\",\"email\":\"$2\",\"password\":\"$PW\"}"; field token; }
 item_id() { sql "SELECT ci.id FROM cart_items ci JOIN carts c ON c.id = ci.cart_id WHERE c.buyer_id = $1 AND c.status = 'active' AND ci.product_id = $2"; }
-uid() { sql "SELECT id FROM users WHERE email = '$1'"; }
 product() { req POST /products "$S" "$1"; field id; }
 
 S=$(user Seller seller@example.com); B=$(user Buyer buyer@example.com); C=$(user Carol carol@example.com)

@@ -28,7 +28,7 @@ jobs:
         run: sh scripts/smoke/run-all.sh core
 
       - name: Show the logs
-        if: failure()
+        if: failure() || cancelled()
         run: docker compose logs --no-color
 
       - name: Stop the stack
@@ -47,17 +47,15 @@ jobs:
           echo "JWT_SECRET=$(openssl rand -base64 48)" > .env
           docker compose --profile activity-log up --build -d
           # The connector is registered by a one-shot job: wait for it to finish.
-          for i in $(seq 1 60); do
-            [ "$(docker inspect -f '{{.State.Status}}' connector_init_sc)" = "exited" ] && break
-            sleep 5
-          done
+          code=$(timeout 300 docker wait connector_init_sc) || { echo "connector-init did not finish"; exit 1; }
+          [ "$code" = "0" ] || { echo "connector-init exited with $code"; exit 1; }
           docker compose --profile activity-log ps -a
 
       - name: Run the activity log smoke test
         run: sh scripts/smoke/run-all.sh activity
 
       - name: Show the logs
-        if: failure()
+        if: failure() || cancelled()
         run: docker compose --profile activity-log logs --no-color
 
       - name: Stop the stack

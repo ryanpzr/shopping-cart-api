@@ -31,14 +31,15 @@ req POST /auth/login "" "{\"email\":\"bob@example.com\",\"password\":\"$PW\"}"; 
 echo "== tokens"
 req GET /users/me "";                       check "no token" 401 "$CODE"
 req GET /users/me "garbage";                check "malformed token" 401 "$CODE"
-b64(){ printf '%s' "$1" | base64 -w0 | tr '+/' '-_' | tr -d '='; }
+b64(){ printf '%s' "$1" | base64 | tr -d '\n=' | tr '+/' '-_'; }
 H=$(b64 '{"alg":"HS256","typ":"JWT"}')
 P=$(b64 "{\"user_id\":$ADMIN_ID,\"role\":\"admin\",\"exp\":$(( $(date +%s)+3600 ))}")
-S=$(printf '%s' "$H.$P" | openssl dgst -sha256 -hmac "" -binary | base64 -w0 | tr '+/' '-_' | tr -d '=')
+S=$(printf '%s' "$H.$P" | openssl dgst -sha256 -hmac "" -binary | base64 | tr -d '\n=' | tr '+/' '-_')
 req GET /admin/users "$H.$P.$S";            check "admin token forged with empty key" 401 "$CODE"
-SECRET=$(grep '^JWT_SECRET=' .env | cut -d= -f2-)
+SECRET=$(grep '^JWT_SECRET=' "$(dirname "$0")/../../.env" | cut -d= -f2- | tr -d '"')
+[ -n "$SECRET" ] || { echo "JWT_SECRET not found in .env"; exit 1; }
 P=$(b64 "{\"user_id\":$ALICE_ID,\"role\":\"client\",\"exp\":$(( $(date +%s)-60 ))}")
-S=$(printf '%s' "$H.$P" | openssl dgst -sha256 -hmac "$SECRET" -binary | base64 -w0 | tr '+/' '-_' | tr -d '=')
+S=$(printf '%s' "$H.$P" | openssl dgst -sha256 -hmac "$SECRET" -binary | base64 | tr -d '\n=' | tr '+/' '-_')
 req GET /users/me "$H.$P.$S";               check "expired token (valid signature)" 401 "$CODE"
 NONE=$(b64 '{"alg":"none","typ":"JWT"}')
 P=$(b64 "{\"user_id\":$ADMIN_ID,\"role\":\"admin\",\"exp\":$(( $(date +%s)+3600 ))}")
@@ -93,5 +94,4 @@ check "deleting a seller with products is blocked by the FK" products_seller_id_
 req DELETE "/products/$PID" "$ADMIN";       check "admin deletes it" 200 "$CODE"
 
 echo
-echo "BANNED_TOKEN_CODE=$BANNED_TOKEN_CODE BANNED_CREATE_CODE=$BANNED_CREATE_CODE SELF_BAN=$SELF_BAN"
 summary
