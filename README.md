@@ -59,6 +59,7 @@ internal/
     domain/        # Audit entry
     shared/        # MongoDB audit store (idempotent upsert, paged reads, indexes)
     consumer/      # Kafka consumer logic: commit after store, retry with backoff, DLQ
+  testutil/dbtest/  # Transaction-per-test helper of the repository integration tests
 pkg/
   apperrors/     # Typed error handling
   database/      # DBTX and WithinTx (transaction helper)
@@ -575,6 +576,18 @@ go test ./...
 
 Unit tests use `testify` with mocked dependencies, so no database is needed. Usecases are tested for every rule and error path, including rollback when a step of a transaction fails.
 
+### Repository integration tests
+
+Unit tests mock the repositories, so a broken query would still pass them. The integration tests run the SQL of the `product`, `user` and `order` repositories (filters, pagination, `ILIKE` escaping, the derived seller block, partial updates, row locks, constraints, the delete guard) against a real PostgreSQL. They sit behind the `integration` build tag, and each test works inside a transaction that is rolled back, so they do not depend on each other. They need a database with the migrations applied:
+
+```bash
+docker compose up -d db
+TEST_DATABASE_URL='postgres://root:12345@localhost:5432/shopping_cart?sslmode=disable' \
+  go test -tags integration ./internal/...
+```
+
+Without `TEST_DATABASE_URL` they are skipped. In CI they run in the `Migrations` job, right after the migrations are applied.
+
 ### Smoke tests (end to end)
 
 The smoke tests in [`scripts/smoke/`](scripts/smoke) call the real API running in Docker, with real PostgreSQL locks and transactions. They need Docker, `curl` and `openssl`, and run from the repository root (the users smoke reads `JWT_SECRET` from `.env`):
@@ -594,7 +607,7 @@ sh scripts/smoke/run-all.sh activity
 
 ### Continuous integration
 
-- [**CI**](.github/workflows/ci.yml) (every push and pull request): `gofmt`, `go vet`, build, race-enabled tests, `golangci-lint`, a job that applies all migrations to a real PostgreSQL 16, and `redocly lint` of `openapi.yaml`.
+- [**CI**](.github/workflows/ci.yml) (every push and pull request): `gofmt`, `go vet`, build, race-enabled tests, `golangci-lint`, a job that applies all migrations to a real PostgreSQL 16 and runs the repository integration tests on it, and `redocly lint` of `openapi.yaml`.
 - [**Smoke**](.github/workflows/smoke.yml): starts the compose stack and runs the smoke tests, with and without the `activity-log` profile.
 
 ---
