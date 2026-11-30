@@ -492,7 +492,7 @@ The history is **eventually consistent** (outbox → Debezium → Kafka → Mong
 | `PATCH /api/v1/products/:id/status` | Owner | Toggle `active` / `inactive` |
 | `DELETE /api/v1/products/:id` | Owner or admin | `409` while any order references the product; removes it from carts. Runs in one transaction with the product row locked |
 
-Every product response includes `final_price` (price after the discount, rounded to cents). Full schemas and
+Every product response includes `final_price` (price after the discount, rounded to cents). Prices are handled as integer cents internally and written with two decimals (`199.90`); a price with more than two decimal places is rejected with `400`. Full schemas and
 error responses are in [`openapi.yaml`](openapi.yaml).
 
 ### Cart
