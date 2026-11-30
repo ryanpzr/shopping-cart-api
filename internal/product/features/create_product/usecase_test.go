@@ -15,6 +15,7 @@ import (
 	createproduct "github.com/ryanpzr/shopping-cart-api/internal/product/features/create_product"
 	"github.com/ryanpzr/shopping-cart-api/internal/product/shared/mocks"
 	"github.com/ryanpzr/shopping-cart-api/pkg/apperrors"
+	"github.com/ryanpzr/shopping-cart-api/pkg/money"
 	"github.com/ryanpzr/shopping-cart-api/pkg/outbox"
 	outboxmocks "github.com/ryanpzr/shopping-cart-api/pkg/outbox/mocks"
 )
@@ -24,7 +25,7 @@ func ptr[T any](v T) *T { return &v }
 func validRequest() createproduct.CreateRequest {
 	return createproduct.CreateRequest{
 		Title:    "Mechanical keyboard",
-		Price:    ptr(200.0),
+		Price:    ptr(money.FromFloat(200.0)),
 		Quantity: ptr(5),
 	}
 }
@@ -43,11 +44,11 @@ func TestCreate_SuccessEmitsTheEventInTheSameTransaction(t *testing.T) {
 	req.Category = ptr("Electronics")
 
 	uow.Products.On("Create", mock.Anything, mock.MatchedBy(func(p domain.Product) bool {
-		return p.SellerID == 7 && p.Title == "Mechanical keyboard" && p.Price == 200 &&
+		return p.SellerID == 7 && p.Title == "Mechanical keyboard" && p.Price == money.FromFloat(200) &&
 			p.DiscountPercentage == 25 && p.Quantity == 5 && p.Status == domain.StatusActive &&
 			*p.Category == "Electronics"
 	})).Return(domain.Product{
-		ID: 1, SellerID: 7, Title: "Mechanical keyboard", Price: 200,
+		ID: 1, SellerID: 7, Title: "Mechanical keyboard", Price: money.FromFloat(200),
 		DiscountPercentage: 25, Quantity: 5, Status: domain.StatusActive, Category: ptr("Electronics"),
 	}, nil)
 	uow.Outbox.On("Insert", mock.Anything, outboxmocks.Matches(outbox.EventProductCreated, 7,
@@ -58,7 +59,7 @@ func TestCreate_SuccessEmitsTheEventInTheSameTransaction(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, resp.ID)
 	assert.Equal(t, 7, resp.SellerID)
-	assert.Equal(t, 150.0, resp.FinalPrice)
+	assert.Equal(t, money.FromFloat(150.0), resp.FinalPrice)
 	assert.Equal(t, domain.StatusActive, resp.Status)
 	assert.True(t, uow.Committed)
 	uow.Products.AssertExpectations(t)
@@ -72,13 +73,13 @@ func TestCreate_DefaultsDiscountToZeroAndAcceptsZeroQuantity(t *testing.T) {
 
 	uow.Products.On("Create", mock.Anything, mock.MatchedBy(func(p domain.Product) bool {
 		return p.DiscountPercentage == 0 && p.Quantity == 0
-	})).Return(domain.Product{ID: 1, Price: 200, Status: domain.StatusActive}, nil)
+	})).Return(domain.Product{ID: 1, Price: money.FromFloat(200), Status: domain.StatusActive}, nil)
 	uow.Outbox.On("Insert", mock.Anything, mock.Anything).Return(nil)
 
 	resp, err := createproduct.NewUsecase(uow).Create(context.Background(), 7, req)
 
 	require.NoError(t, err)
-	assert.Equal(t, 200.0, resp.FinalPrice)
+	assert.Equal(t, money.FromFloat(200.0), resp.FinalPrice)
 	uow.Products.AssertExpectations(t)
 }
 
@@ -91,9 +92,9 @@ func TestCreate_ValidationErrors(t *testing.T) {
 		{"blank title", func(r *createproduct.CreateRequest) { r.Title = "   " }},
 		{"title too long", func(r *createproduct.CreateRequest) { r.Title = strings.Repeat("a", 256) }},
 		{"missing price", func(r *createproduct.CreateRequest) { r.Price = nil }},
-		{"zero price", func(r *createproduct.CreateRequest) { r.Price = ptr(0.0) }},
-		{"negative price", func(r *createproduct.CreateRequest) { r.Price = ptr(-10.0) }},
-		{"price above limit", func(r *createproduct.CreateRequest) { r.Price = ptr(1_000_000.01) }},
+		{"zero price", func(r *createproduct.CreateRequest) { r.Price = ptr(money.FromFloat(0.0)) }},
+		{"negative price", func(r *createproduct.CreateRequest) { r.Price = ptr(money.FromFloat(-10.0)) }},
+		{"price above limit", func(r *createproduct.CreateRequest) { r.Price = ptr(money.FromFloat(1_000_000.01)) }},
 		{"missing quantity", func(r *createproduct.CreateRequest) { r.Quantity = nil }},
 		{"negative quantity", func(r *createproduct.CreateRequest) { r.Quantity = ptr(-1) }},
 		{"negative discount", func(r *createproduct.CreateRequest) { r.DiscountPercentage = ptr(-1) }},
@@ -132,7 +133,7 @@ func TestCreate_FailingToWriteTheEventRollsTheProductBack(t *testing.T) {
 	// fails and the client gets a 500.
 	uow := mocks.NewUnitOfWork()
 	uow.Products.On("Create", mock.Anything, mock.Anything).
-		Return(domain.Product{ID: 1, Title: "Mechanical keyboard", Price: 200, Status: domain.StatusActive}, nil)
+		Return(domain.Product{ID: 1, Title: "Mechanical keyboard", Price: money.FromFloat(200), Status: domain.StatusActive}, nil)
 	uow.Outbox.On("Insert", mock.Anything, mock.Anything).Return(errors.New("outbox: insert event: connection reset"))
 
 	_, err := createproduct.NewUsecase(uow).Create(context.Background(), 7, validRequest())

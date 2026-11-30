@@ -101,3 +101,16 @@ func TestJSON(t *testing.T) {
 	assert.Error(t, json.Unmarshal([]byte(`{"price":"89.9"}`), &in))
 	assert.Error(t, json.Unmarshal([]byte(`{"price":1.999}`), &in))
 }
+
+func TestUnmarshalParam(t *testing.T) {
+	var m money.Money
+	require.NoError(t, m.UnmarshalParam("10.5"))
+	assert.Equal(t, money.FromCents(1050), m)
+
+	require.NoError(t, m.UnmarshalParam("7"))
+	assert.Equal(t, money.FromCents(700), m)
+
+	assert.Error(t, m.UnmarshalParam("10.999"), "more than two decimals")
+	assert.Error(t, m.UnmarshalParam("abc"))
+	assert.Error(t, m.UnmarshalParam(""))
+}

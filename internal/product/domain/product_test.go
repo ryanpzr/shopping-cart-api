@@ -8,26 +8,27 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/ryanpzr/shopping-cart-api/internal/product/domain"
+	"github.com/ryanpzr/shopping-cart-api/pkg/money"
 )
 
-func TestFinalPrice(t *testing.T) {
+func TestSalePrice(t *testing.T) {
 	tests := []struct {
 		name     string
-		price    float64
+		price    money.Money
 		discount int
-		want     float64
+		want     money.Money
 	}{
-		{"no discount", 100, 0, 100},
-		{"ten percent", 100, 10, 90},
-		{"full discount", 59.90, 100, 0},
-		{"rounds to cents", 19.99, 15, 16.99}, // 16.9915
-		{"rounds half up", 10.05, 50, 5.03},   // 5.025
-		{"one third", 10, 33, 6.7},
+		{"no discount", money.FromCents(10000), 0, money.FromCents(10000)},
+		{"ten percent", money.FromCents(10000), 10, money.FromCents(9000)},
+		{"full discount", money.FromCents(5990), 100, 0},
+		{"rounds to cents", money.FromCents(1999), 15, money.FromCents(1699)}, // 16.9915
+		{"rounds half up", money.FromCents(1005), 50, money.FromCents(503)},   // 5.025
+		{"one third", money.FromCents(1000), 33, money.FromCents(670)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			p := domain.Product{Price: tt.price, DiscountPercentage: tt.discount}
-			assert.InDelta(t, tt.want, p.FinalPrice(), 1e-9)
+			assert.Equal(t, tt.want, p.SalePrice())
 		})
 	}
 }
@@ -53,11 +54,11 @@ func TestValidateTitle(t *testing.T) {
 }
 
 func TestValidatePrice(t *testing.T) {
-	require.NoError(t, domain.ValidatePrice(0.01))
+	require.NoError(t, domain.ValidatePrice(money.FromCents(1)))
 	require.NoError(t, domain.ValidatePrice(domain.MaxPrice))
 	assertInvalid(t, domain.ValidatePrice(0))
-	assertInvalid(t, domain.ValidatePrice(-1))
-	assertInvalid(t, domain.ValidatePrice(domain.MaxPrice+0.01))
+	assertInvalid(t, domain.ValidatePrice(money.FromCents(-100)))
+	assertInvalid(t, domain.ValidatePrice(domain.MaxPrice+1))
 }
 
 func TestValidateDiscount(t *testing.T) {
@@ -84,7 +85,7 @@ func TestValidateCategory(t *testing.T) {
 }
 
 func TestValidate(t *testing.T) {
-	valid := domain.Product{Title: "Desk", Price: 100, DiscountPercentage: 10, Quantity: 0}
+	valid := domain.Product{Title: "Desk", Price: money.FromFloat(100), DiscountPercentage: 10, Quantity: 0}
 	require.NoError(t, valid.Validate())
 
 	books := "Books"

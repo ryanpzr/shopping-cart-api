@@ -3,14 +3,18 @@ package domain
 import (
 	"fmt"
 	"strings"
+
+	"github.com/ryanpzr/shopping-cart-api/pkg/money"
 )
 
 // Field limits from sdd/specs/modules/03-product.md.
 const (
-	MaxPrice       = 1_000_000.00 // guards against input errors and abuse
-	MaxDiscount    = 80           // the marketplace keeps a minimum margin
+	MaxDiscount    = 80 // the marketplace keeps a minimum margin
 	MaxTitleLength = 255
 )
+
+// MaxPrice guards against input errors and abuse (1,000,000.00).
+const MaxPrice = money.Money(100_000_000)
 
 // Categories is the fixed product catalog taxonomy (exact, case-sensitive match).
 var Categories = []string{
@@ -59,7 +63,7 @@ func ValidateTitle(title string) error {
 	return nil
 }
 
-func ValidatePrice(price float64) error {
+func ValidatePrice(price money.Money) error {
 	if price <= 0 {
 		return invalid("price", "price must be greater than 0")
 	}

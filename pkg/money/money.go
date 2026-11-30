@@ -56,6 +56,9 @@ func Parse(s string) (Money, error) {
 	s = strings.TrimPrefix(strings.TrimPrefix(s, "-"), "+")
 
 	whole, frac, _ := strings.Cut(s, ".")
+	if whole == "" && frac == "" {
+		return 0, fmt.Errorf("money: empty amount")
+	}
 	if whole == "" {
 		whole = "0"
 	}
@@ -117,6 +120,17 @@ func (m *Money) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("money: %w", err)
 	}
 	parsed, err := Parse(n.String())
+	if err != nil {
+		return err
+	}
+	*m = parsed
+	return nil
+}
+
+// UnmarshalParam lets Gin bind a query or form parameter (e.g. ?min_price=10.5)
+// without going through float64. More than two decimal places is an error.
+func (m *Money) UnmarshalParam(param string) error {
+	parsed, err := Parse(param)
 	if err != nil {
 		return err
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/ryanpzr/shopping-cart-api/internal/product/shared"
 	"github.com/ryanpzr/shopping-cart-api/internal/product/shared/mocks"
 	"github.com/ryanpzr/shopping-cart-api/pkg/apperrors"
+	"github.com/ryanpzr/shopping-cart-api/pkg/money"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -24,16 +25,16 @@ var activeOnly = shared.ProductFilters{Status: ptr(domain.StatusActive), Exclude
 func TestList_MapsProductsAndMeta(t *testing.T) {
 	repo := new(mocks.Repository)
 	repo.On("FindAll", mock.Anything, activeOnly, 20, 0).Return([]domain.Product{
-		{ID: 1, Title: "A", Price: 100, DiscountPercentage: 20, Status: domain.StatusActive},
-		{ID: 2, Title: "B", Price: 10, Status: domain.StatusActive},
+		{ID: 1, Title: "A", Price: money.FromFloat(100), DiscountPercentage: 20, Status: domain.StatusActive},
+		{ID: 2, Title: "B", Price: money.FromFloat(10), Status: domain.StatusActive},
 	}, 2, nil)
 
 	resp, err := listproducts.NewUsecase(repo).List(context.Background(), listproducts.ListRequest{Limit: 20})
 
 	require.NoError(t, err)
 	require.Len(t, resp.Data, 2)
-	assert.Equal(t, 80.0, resp.Data[0].FinalPrice)
-	assert.Equal(t, 10.0, resp.Data[1].FinalPrice)
+	assert.Equal(t, money.FromFloat(80.0), resp.Data[0].FinalPrice)
+	assert.Equal(t, money.FromFloat(10.0), resp.Data[1].FinalPrice)
 	assert.Equal(t, listproducts.MetaResponse{Total: 2, Limit: 20, Offset: 0}, resp.Meta)
 }
 
@@ -53,15 +54,15 @@ func TestList_PassesTrimmedFilters(t *testing.T) {
 	want := shared.ProductFilters{
 		Status:                ptr(domain.StatusActive),
 		Category:              ptr("Books"),
-		MinPrice:              ptr(10.0),
-		MaxPrice:              ptr(50.0),
+		MinPrice:              ptr(money.FromFloat(10.0)),
+		MaxPrice:              ptr(money.FromFloat(50.0)),
 		Search:                ptr("go"),
 		ExcludeBlockedSellers: true,
 	}
 	repo.On("FindAll", mock.Anything, want, 20, 0).Return([]domain.Product{}, 0, nil)
 
 	_, err := listproducts.NewUsecase(repo).List(context.Background(), listproducts.ListRequest{
-		Category: ptr(" Books "), MinPrice: ptr(10.0), MaxPrice: ptr(50.0), Search: ptr("  go "),
+		Category: ptr(" Books "), MinPrice: ptr(money.FromFloat(10.0)), MaxPrice: ptr(money.FromFloat(50.0)), Search: ptr("  go "),
 	})
 
 	require.NoError(t, err)
@@ -113,9 +114,9 @@ func TestList_InvalidFilters(t *testing.T) {
 		name string
 		req  listproducts.ListRequest
 	}{
-		{"negative min", listproducts.ListRequest{MinPrice: ptr(-1.0)}},
-		{"negative max", listproducts.ListRequest{MaxPrice: ptr(-1.0)}},
-		{"min above max", listproducts.ListRequest{MinPrice: ptr(50.0), MaxPrice: ptr(10.0)}},
+		{"negative min", listproducts.ListRequest{MinPrice: ptr(money.FromFloat(-1.0))}},
+		{"negative max", listproducts.ListRequest{MaxPrice: ptr(money.FromFloat(-1.0))}},
+		{"min above max", listproducts.ListRequest{MinPrice: ptr(money.FromFloat(50.0)), MaxPrice: ptr(money.FromFloat(10.0))}},
 		{"unknown category", listproducts.ListRequest{Category: ptr("books")}},
 	}
 	for _, tt := range tests {

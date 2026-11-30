@@ -30,7 +30,7 @@ func assertAppError(t *testing.T, err error, code int) {
 
 // Lamp: 50.00 with 10% off = 45.00, 4 units in stock, sold by user 2.
 func lamp() *productdomain.Product {
-	return &productdomain.Product{ID: 5, SellerID: 2, Title: "Lamp", Price: 50, DiscountPercentage: 10, Quantity: 4, Status: productdomain.StatusActive}
+	return &productdomain.Product{ID: 5, SellerID: 2, Title: "Lamp", Price: money.FromFloat(50), DiscountPercentage: 10, Quantity: 4, Status: productdomain.StatusActive}
 }
 
 type fixture struct {

@@ -13,6 +13,7 @@ import (
 
 	createproduct "github.com/ryanpzr/shopping-cart-api/internal/product/features/create_product"
 	"github.com/ryanpzr/shopping-cart-api/pkg/apperrors"
+	"github.com/ryanpzr/shopping-cart-api/pkg/money"
 )
 
 type mockUsecase struct{ mock.Mock }
@@ -39,8 +40,8 @@ func post(uc createproduct.Usecase, body string) *httptest.ResponseRecorder {
 func TestCreateHandler_Created(t *testing.T) {
 	uc := new(mockUsecase)
 	uc.On("Create", mock.Anything, 7, mock.MatchedBy(func(r createproduct.CreateRequest) bool {
-		return r.Title == "Lamp" && *r.Price == 30 && *r.Quantity == 2
-	})).Return(createproduct.ProductResponse{ID: 1, SellerID: 7, Title: "Lamp", FinalPrice: 30}, nil)
+		return r.Title == "Lamp" && *r.Price == money.FromFloat(30) && *r.Quantity == 2
+	})).Return(createproduct.ProductResponse{ID: 1, SellerID: 7, Title: "Lamp", FinalPrice: money.FromFloat(30)}, nil)
 
 	w := post(uc, `{"title":"Lamp","price":30,"quantity":2}`)
 
@@ -82,4 +83,13 @@ func TestCreateHandler_UsecaseError(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 	assert.JSONEq(t, `{"error":"price must be greater than 0"}`, w.Body.String())
+}
+
+func TestCreateHandler_MoreThanTwoDecimalsIs400(t *testing.T) {
+	uc := new(mockUsecase)
+	for _, price := range []string{"30.999", "0.001", "9.5e-1"} {
+		w := post(uc, `{"title":"Lamp","price":`+price+`,"quantity":2}`)
+		assert.Equal(t, http.StatusBadRequest, w.Code, price)
+	}
+	uc.AssertNotCalled(t, "Create", mock.Anything, mock.Anything, mock.Anything)
 }

@@ -34,8 +34,8 @@ func assertAppError(t *testing.T, err error, code int) {
 // Keyboard: 199.90 with 15% off = 169.92. Lamp: 45.00, no discount.
 func products() []productdomain.Product {
 	return []productdomain.Product{
-		{ID: 1, SellerID: 2, Title: "Keyboard", Price: 199.90, DiscountPercentage: 15, Quantity: 5, Status: productdomain.StatusActive},
-		{ID: 2, SellerID: 3, Title: "Lamp", Price: 45, Quantity: 1, Status: productdomain.StatusActive},
+		{ID: 1, SellerID: 2, Title: "Keyboard", Price: money.FromFloat(199.90), DiscountPercentage: 15, Quantity: 5, Status: productdomain.StatusActive},
+		{ID: 2, SellerID: 3, Title: "Lamp", Price: money.FromFloat(45), Quantity: 1, Status: productdomain.StatusActive},
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 
 	"github.com/ryanpzr/shopping-cart-api/internal/product/domain"
 	"github.com/ryanpzr/shopping-cart-api/pkg/database"
+	"github.com/ryanpzr/shopping-cart-api/pkg/money"
 )
 
 // DBTX is satisfied by both *sql.DB and *sql.Tx, so the repository can run
@@ -22,8 +23,8 @@ type DBTX = database.DBTX
 type ProductFilters struct {
 	Status   *string
 	Category *string
-	MinPrice *float64
-	MaxPrice *float64
+	MinPrice *money.Money
+	MaxPrice *money.Money
 	Search   *string
 	// ExcludeBlockedSellers hides the products of a seller who is banned or in a
 	// timeout that has not ended. It does not look at the product status.

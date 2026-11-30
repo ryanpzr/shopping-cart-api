@@ -86,7 +86,7 @@ func (u *usecase) Checkout(ctx context.Context, buyerID int) (OrderResponse, err
 			items = append(items, orderdomain.Item{
 				ProductID:          product.ID,
 				Quantity:           item.Quantity,
-				UnitPrice:          product.UnitPrice(),
+				UnitPrice:          product.Price,
 				DiscountPercentage: product.DiscountPercentage,
 			})
 		}
