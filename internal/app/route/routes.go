@@ -20,6 +20,7 @@ import (
 
 func RegisterRoutes(
 	api *gin.RouterGroup,
+	authenticate gin.HandlerFunc,
 	hdRegister register.Handler,
 	hdLogin login.Handler,
 	hdProducts product.ProductHandlers,
@@ -39,19 +40,19 @@ func RegisterRoutes(
 	// Products: GET routes are public, the rest require auth
 	productPublic := api.Group("/products")
 	productProtected := api.Group("/products")
-	productProtected.Use(middleware.Auth())
+	productProtected.Use(authenticate)
 	product.MapRouters(productPublic, productProtected, hdProducts)
 
 	// Protected: any authenticated role
 	protected := api.Group("")
-	protected.Use(middleware.Auth())
+	protected.Use(authenticate)
 	user.MapClientRoutes(protected.Group("/users"), hdGetMe, hdUpdateMe)
 	cart.MapRouters(protected.Group("/carts/me"), hdCart)
 	order.MapClientRoutes(protected.Group("/orders"), hdOrders)
 
 	// Admin only
 	adminProtected := api.Group("")
-	adminProtected.Use(middleware.Auth(), middleware.RequireRole("admin"))
+	adminProtected.Use(authenticate, middleware.RequireRole("admin"))
 	user.MapAdminRoutes(adminProtected.Group("/admin/users"), hdAdminList, hdAdminGet, hdManage, hdActivity)
 	order.MapAdminRoutes(adminProtected.Group("/admin/orders"), hdOrders)
 }

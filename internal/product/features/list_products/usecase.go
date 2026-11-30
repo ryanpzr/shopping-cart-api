@@ -29,14 +29,16 @@ func (u *usecase) List(ctx context.Context, req ListRequest) (ListResponse, erro
 
 	limit, offset := paginate(req.Limit, req.Offset)
 
-	// The public catalog only shows active products (BR-PROD-001).
+	// The public catalog only shows active products of sellers who are not banned
+	// or in timeout (BR-PROD-001).
 	active := domain.StatusActive
 	products, total, err := u.repo.FindAll(ctx, shared.ProductFilters{
-		Status:   &active,
-		Category: nonBlank(req.Category),
-		MinPrice: req.MinPrice,
-		MaxPrice: req.MaxPrice,
-		Search:   nonBlank(req.Search),
+		Status:                &active,
+		ExcludeBlockedSellers: true,
+		Category:              nonBlank(req.Category),
+		MinPrice:              req.MinPrice,
+		MaxPrice:              req.MaxPrice,
+		Search:                nonBlank(req.Search),
 	}, limit, offset)
 	if err != nil {
 		return ListResponse{}, apperrors.NewInternalServer(err.Error())

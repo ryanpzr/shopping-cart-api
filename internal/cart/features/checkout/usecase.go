@@ -56,7 +56,7 @@ func (u *usecase) Checkout(ctx context.Context, buyerID int) (OrderResponse, err
 
 		for _, item := range cart.Items {
 			product, ok := products[item.ProductID]
-			if !ok || !product.IsActive() {
+			if !ok || !product.IsSellable() {
 				return apperrors.NewConflict(fmt.Sprintf("%q is no longer available", item.Title))
 			}
 			if product.SellerID == buyerID {

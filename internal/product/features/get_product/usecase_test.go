@@ -52,3 +52,13 @@ func TestGet_NotFound(t *testing.T) {
 
 	assertAppError(t, err, http.StatusNotFound)
 }
+
+func TestGet_ProductOfABlockedSellerIsNotFound(t *testing.T) {
+	// Banned or in timeout: the product keeps its "active" status but is hidden.
+	repo := new(mocks.Repository)
+	repo.On("FindByID", mock.Anything, 3).Return(&domain.Product{ID: 3, Status: domain.StatusActive, SellerBlocked: true}, nil)
+
+	_, err := getproduct.NewUsecase(repo).Get(context.Background(), 3)
+
+	assertAppError(t, err, http.StatusNotFound)
+}

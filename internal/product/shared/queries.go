@@ -1,7 +1,15 @@
 package shared
 
+// sellerBlockedExpr is true when the seller of the product is banned or in a
+// timeout that has not ended. It mirrors domain.User.IsBlocked in the user
+// module (BR-ADMIN-003/004) and works wherever the products table is in scope.
+const sellerBlockedExpr = `COALESCE((
+		SELECT u.status = 'banned' OR (u.status = 'timeout' AND u.timeout_until > NOW())
+		FROM users u WHERE u.id = products.seller_id), FALSE)`
+
 const productColumns = `id, seller_id, photo, title, description, price, discount_percentage,
-       quantity, status, category, created_at, updated_at`
+       quantity, status, category, created_at, updated_at,
+       ` + sellerBlockedExpr + ` AS seller_blocked`
 
 const (
 	queryFindByID = `

@@ -108,3 +108,20 @@ func TestValidate(t *testing.T) {
 		})
 	}
 }
+
+func TestIsSellable(t *testing.T) {
+	tests := map[string]struct {
+		product domain.Product
+		want    bool
+	}{
+		"active":                      {domain.Product{Status: domain.StatusActive}, true},
+		"inactive":                    {domain.Product{Status: domain.StatusInactive}, false},
+		"active, seller blocked":      {domain.Product{Status: domain.StatusActive, SellerBlocked: true}, false},
+		"inactive and seller blocked": {domain.Product{Status: domain.StatusInactive, SellerBlocked: true}, false},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, tt.want, tt.product.IsSellable())
+		})
+	}
+}

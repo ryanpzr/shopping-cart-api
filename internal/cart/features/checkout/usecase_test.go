@@ -111,6 +111,10 @@ func TestCheckout_RejectsInvalidItems(t *testing.T) {
 			ps[1].Status = productdomain.StatusInactive
 			return ps
 		}, http.StatusConflict},
+		{"seller banned or in timeout", func(ps []productdomain.Product) []productdomain.Product {
+			ps[1].SellerBlocked = true
+			return ps
+		}, http.StatusConflict},
 		{"product deleted", func(ps []productdomain.Product) []productdomain.Product { return ps[:1] }, http.StatusConflict},
 		{"not enough stock", func(ps []productdomain.Product) []productdomain.Product {
 			ps[0].Quantity = 1

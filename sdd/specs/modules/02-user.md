@@ -50,15 +50,18 @@
 
 **BR-ADMIN-003 — Ban user**
 - Sets `status = banned`, `updated_at = NOW()`
+- Takes effect at once: the user's existing tokens get `403` (BR-AUTH-003) and their products are not sold until unban (BR-PROD-001/002)
 - Target cannot be another admin → `ErrForbidden` (403)
 
 **BR-ADMIN-004 — Timeout user**
 - Required body: `duration_hours` (integer > 0)
 - Sets `status = timeout`, `timeout_until = NOW() + duration_hours`
+- Same effect as a ban until `timeout_until`; when it passes, access and products come back on their own, with no job
 - Target cannot be another admin → `ErrForbidden` (403)
 
 **BR-ADMIN-005 — Unban / remove timeout**
 - Sets `status = active`, `timeout_until = NULL`, `updated_at = NOW()`
+- Access and products come back at once; the products keep the status (`active`/`inactive`) their seller had chosen
 
 **BR-ADMIN-006 — Activity history**
 - Returns paginated activity log for the given user, newest first (`page`, default 1; `limit`, default 20, max 100)

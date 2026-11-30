@@ -46,7 +46,7 @@ func (u *usecase) AddItem(ctx context.Context, buyerID int, req AddItemRequest) 
 		if err != nil {
 			return err
 		}
-		if !product.IsActive() {
+		if !product.IsSellable() {
 			return productdomain.ErrProductNotFound
 		}
 		if product.SellerID == buyerID {

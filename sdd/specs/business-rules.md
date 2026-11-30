@@ -43,6 +43,8 @@ Marketplace-style shopping cart API. Reference this document before implementing
 - All protected routes require `Authorization: Bearer <token>`
 - `401` if token missing or invalid
 - `403` if token valid but role insufficient
+- `403` if the token is valid but the user is `banned` or in an unfinished `timeout` (checked against the database on every request, so a ban applies to tokens issued before it; unban or the end of the timeout gives access back with the same token)
+- `401` if the user of a valid token no longer exists
 
 ---
 
@@ -65,15 +67,18 @@ Marketplace-style shopping cart API. Reference this document before implementing
 
 **BR-ADMIN-003 — Ban user**
 - Sets `status = banned`
+- Takes effect at once: existing tokens get `403` (BR-AUTH-003) and the user's products are not sold until unban
 - Cannot ban another admin → `ErrForbidden`
 
 **BR-ADMIN-004 — Timeout user**
 - Required: `duration_hours` (integer > 0)
 - Sets `status = timeout`, `timeout_until = now + duration_hours`
+- Same effect as a ban until `timeout_until`; afterwards access and products return on their own
 - Cannot timeout another admin → `ErrForbidden`
 
 **BR-ADMIN-005 — Unban / remove timeout**
 - Sets `status = active`, clears `timeout_until`
+- Access and products return at once (products keep the status their seller chose)
 
 **BR-ADMIN-006 — Activity history**
 - Returns paginated log of the events the user performed, newest first; optional filter `event_type` (unknown → `ErrBadRequest`)
@@ -96,13 +101,13 @@ Marketplace-style shopping cart API. Reference this document before implementing
 | BR-PROD-006 | `/products/:id` | DELETE | Client (owner) or Admin |
 
 **BR-PROD-001 — List products**
-- Returns only `status = active` products
+- Returns only `status = active` products whose seller is not banned or in timeout
 - Supports query filters: `category`, `min_price`, `max_price`, `search` (matches title)
 - Paginated with `limit` (default 20, max 100) and `offset`
 - `final_price = price * (1 - discount_percentage / 100)`, rounded to 2 decimals
 
 **BR-PROD-002 — Get product by ID**
-- `ErrNotFound` if not found or `status ≠ active`
+- `ErrNotFound` if not found, `status ≠ active`, or the seller is banned or in timeout
 
 **BR-PROD-003 — Create product**
 - Required: `title` (max 255 chars), `price` (> 0, max 1,000,000), `quantity` (>= 0)
@@ -148,7 +153,7 @@ Marketplace-style shopping cart API. Reference this document before implementing
 
 **BR-CART-002 — Add item to cart**
 - Required: `product_id`, `quantity` (> 0)
-- Product must exist and be `active` → `ErrNotFound`
+- Product must exist, be `active` and its seller not banned or in timeout → `ErrNotFound`
 - `product.seller_id` must ≠ `current_user_id` → `ErrForbidden` (no self-purchase)
 - `product.quantity` must be >= requested quantity → `ErrConflict` if insufficient stock
 - If the item is already in the cart: add quantities together, re-validate combined total against stock, refresh the price snapshot
@@ -164,7 +169,7 @@ Marketplace-style shopping cart API. Reference this document before implementing
 **BR-CART-005 — Checkout**
 - Runs in one transaction with the cart and its products locked: concurrent checkouts cannot oversell
 - Empty cart → `ErrConflict`
-- Re-validates all items: product active (`ErrConflict`), stock sufficient (`ErrConflict`), no self-purchase (`ErrForbidden`)
+- Re-validates all items: product active and its seller not banned or in timeout (`ErrConflict`), stock sufficient (`ErrConflict`), no self-purchase (`ErrForbidden`)
 - If a price changed since the item was added: refreshes the snapshots, places no order → `ErrConflict`; checking out again uses the new prices
 - Decrements `product.quantity` for each item
 - Creates `Order` (`status = pending`) + `OrderItem` records with price/discount snapshots
