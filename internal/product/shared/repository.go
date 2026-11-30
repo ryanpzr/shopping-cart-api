@@ -25,6 +25,8 @@ type ProductFilters struct {
 	MinPrice *float64
 	MaxPrice *float64
 	Search   *string
+	// SellableOnly hides the products of a seller who is banned or in timeout.
+	SellableOnly bool
 }
 
 // Repository only talks to the database. It returns domain.ErrProductNotFound
@@ -63,7 +65,7 @@ func scanProduct(s scanner) (domain.Product, error) {
 	err := s.Scan(
 		&p.ID, &p.SellerID, &p.Photo, &p.Title, &p.Description,
 		&p.Price, &p.DiscountPercentage, &p.Quantity,
-		&p.Status, &p.Category, &p.CreatedAt, &p.UpdatedAt,
+		&p.Status, &p.Category, &p.CreatedAt, &p.UpdatedAt, &p.SellerBlocked,
 	)
 	return p, err
 }
@@ -94,6 +96,9 @@ func (r *repository) FindAll(ctx context.Context, filters ProductFilters, limit,
 	}
 	if filters.MaxPrice != nil {
 		addCondition("price <= $%d", *filters.MaxPrice)
+	}
+	if filters.SellableOnly {
+		conditions = append(conditions, "NOT "+sellerBlockedExpr)
 	}
 	if filters.Search != nil {
 		addCondition(`title ILIKE $%d ESCAPE '\'`, "%"+escapeLike(*filters.Search)+"%")

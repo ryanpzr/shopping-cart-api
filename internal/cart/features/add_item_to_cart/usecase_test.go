@@ -87,6 +87,8 @@ func TestAddItem_CombinedQuantityAboveStock(t *testing.T) {
 func TestAddItem_ProductRules(t *testing.T) {
 	inactive := lamp()
 	inactive.Status = productdomain.StatusInactive
+	blocked := lamp()
+	blocked.SellerBlocked = true
 	own := lamp()
 	own.SellerID = buyer
 
@@ -95,9 +97,10 @@ func TestAddItem_ProductRules(t *testing.T) {
 		err     error
 		code    int
 	}{
-		"missing product":  {nil, productdomain.ErrProductNotFound, http.StatusNotFound},
-		"inactive product": {inactive, nil, http.StatusNotFound},
-		"own product":      {own, nil, http.StatusForbidden},
+		"missing product":             {nil, productdomain.ErrProductNotFound, http.StatusNotFound},
+		"inactive product":            {inactive, nil, http.StatusNotFound},
+		"seller banned or in timeout": {blocked, nil, http.StatusNotFound},
+		"own product":                 {own, nil, http.StatusForbidden},
 	} {
 		t.Run(name, func(t *testing.T) {
 			repo := new(mocks.Repository)

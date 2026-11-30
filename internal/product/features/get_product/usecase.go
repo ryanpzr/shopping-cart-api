@@ -22,8 +22,9 @@ func (u *usecase) Get(ctx context.Context, id int) (ProductResponse, error) {
 		return ProductResponse{}, toAppError(err)
 	}
 
-	// Inactive products are hidden from the public catalog (BR-PROD-002).
-	if !p.IsActive() {
+	// Inactive products, and those of a banned or timed-out seller, are hidden from
+	// the public catalog (BR-PROD-002).
+	if !p.IsSellable() {
 		return ProductResponse{}, apperrors.NewNotFound("product not found")
 	}
 
