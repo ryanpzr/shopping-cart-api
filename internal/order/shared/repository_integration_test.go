@@ -52,7 +52,7 @@ func TestIntegrationOrder_HasOrdersWithStatus(t *testing.T) {
 		"delivered counts when asked": {delivered, []string{"delivered"}, true},
 		"any status":                  {cancelled, []string{"pending", "paid", "shipped", "delivered", "cancelled"}, true},
 		"no statuses means no match":  {paid, nil, false},
-		"missing product":             {987654, activeStatuses, false},
+		"missing product":             {987654321, activeStatuses, false},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
