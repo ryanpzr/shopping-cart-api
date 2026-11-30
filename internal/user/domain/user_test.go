@@ -36,3 +36,14 @@ func TestUser_IsBlocked(t *testing.T) {
 		})
 	}
 }
+
+func TestUser_AccessError(t *testing.T) {
+	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	future := now.Add(time.Hour)
+	past := now.Add(-time.Hour)
+
+	assert.NoError(t, domain.User{Status: domain.StatusActive}.AccessError(now))
+	assert.ErrorIs(t, domain.User{Status: domain.StatusBanned}.AccessError(now), domain.ErrUserBanned)
+	assert.ErrorIs(t, domain.User{Status: domain.StatusTimeout, TimeoutUntil: &future}.AccessError(now), domain.ErrUserInTimeout)
+	assert.NoError(t, domain.User{Status: domain.StatusTimeout, TimeoutUntil: &past}.AccessError(now))
+}

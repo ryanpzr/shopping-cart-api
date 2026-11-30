@@ -38,11 +38,8 @@ func (c *Checker) Check(ctx context.Context, userID int) error {
 		return apperrors.NewInternalServer(err.Error())
 	}
 
-	switch now := c.now(); {
-	case user.IsBanned():
-		return apperrors.NewForbidden("user is banned")
-	case user.IsInTimeout(now):
-		return apperrors.NewForbidden("user is in timeout")
+	if err := user.AccessError(c.now()); err != nil {
+		return apperrors.NewForbidden(err.Error())
 	}
 	return nil
 }

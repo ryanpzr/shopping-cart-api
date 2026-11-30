@@ -34,6 +34,14 @@ components:
         unfinished timeout, gets `403` even with a token issued before the ban, and gets access back
         with the same token after the unban or when the timeout ends. `401` if the user no longer exists.
 
+  responses:
+    UserRestricted:
+      description: The user is banned or in a timeout that has not ended (the token is valid, but the account is restricted)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
   schemas:
     # ─── Auth ───────────────────────────────────────────────────────────────
     RegisterRequest:
@@ -715,11 +723,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserPublic'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/UserRestricted'
 
     put:
       operationId: updateMyProfile
@@ -761,11 +771,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/UserRestricted'
         '409':
           description: Email already in use
           content:
@@ -801,13 +813,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedUsers'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Insufficient role
+          description: Insufficient role, or the user is banned / in timeout
           content:
             application/json:
               schema:
@@ -840,13 +852,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Insufficient role
+          description: Insufficient role, or the user is banned / in timeout
           content:
             application/json:
               schema:
@@ -879,13 +891,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ManageUserResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Insufficient role or target is admin
+          description: Insufficient role or target is admin, or the user is banned / in timeout
           content:
             application/json:
               schema:
@@ -944,13 +956,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Insufficient role or target is admin
+          description: Insufficient role or target is admin, or the user is banned / in timeout
           content:
             application/json:
               schema:
@@ -983,13 +995,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ManageUserResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Insufficient role or target is admin
+          description: Insufficient role or target is admin, or the user is banned / in timeout
           content:
             application/json:
               schema:
@@ -1049,13 +1061,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Insufficient role
+          description: Insufficient role, or the user is banned / in timeout
           content:
             application/json:
               schema:
@@ -1204,11 +1216,13 @@ paths:
                   value:
                     error: quantity must be greater than or equal to 0
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/UserRestricted'
 
   /products/{id}:
     get:
@@ -1280,13 +1294,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Not the owner of this product
+          description: Not the owner of this product, or the user is banned / in timeout
           content:
             application/json:
               schema:
@@ -1325,13 +1339,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Not the owner and not admin
+          description: Not the owner and not admin, or the user is banned / in timeout
           content:
             application/json:
               schema:
@@ -1389,13 +1403,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Not the owner of this product
+          description: Not the owner of this product, or the user is banned / in timeout
           content:
             application/json:
               schema:
@@ -1423,11 +1437,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Cart'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/UserRestricted'
 
   /carts/me/items:
     post:
@@ -1459,13 +1475,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The product belongs to the buyer
+          description: The product belongs to the buyer, or the user is banned / in timeout
           content:
             application/json:
               schema:
@@ -1518,11 +1534,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/UserRestricted'
         '404':
           description: Item not in the user's active cart
           content:
@@ -1555,11 +1573,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/UserRestricted'
         '404':
           description: Item not in the user's active cart
           content:
@@ -1587,13 +1607,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/OrderSummary'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The cart contains the buyer's own product
+          description: The cart contains the buyer's own product, or the user is banned / in timeout
           content:
             application/json:
               schema:
@@ -1654,11 +1674,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/UserRestricted'
 
   /orders/{id}:
     parameters:
@@ -1688,13 +1710,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The order belongs to another user
+          description: The order belongs to another user, or the user is banned / in timeout
           content:
             application/json:
               schema:
@@ -1737,13 +1759,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The order belongs to another user
+          description: The order belongs to another user, or the user is banned / in timeout
           content:
             application/json:
               schema:
@@ -1799,13 +1821,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Token missing or invalid
+          description: Token missing, invalid or expired, or the user no longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Not an admin
+          description: Not an admin, or the user is banned / in timeout
           content:
             application/json:
               schema:

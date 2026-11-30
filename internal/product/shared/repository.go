@@ -25,8 +25,9 @@ type ProductFilters struct {
 	MinPrice *float64
 	MaxPrice *float64
 	Search   *string
-	// SellableOnly hides the products of a seller who is banned or in timeout.
-	SellableOnly bool
+	// ExcludeBlockedSellers hides the products of a seller who is banned or in a
+	// timeout that has not ended. It does not look at the product status.
+	ExcludeBlockedSellers bool
 }
 
 // Repository only talks to the database. It returns domain.ErrProductNotFound
@@ -97,7 +98,7 @@ func (r *repository) FindAll(ctx context.Context, filters ProductFilters, limit,
 	if filters.MaxPrice != nil {
 		addCondition("price <= $%d", *filters.MaxPrice)
 	}
-	if filters.SellableOnly {
+	if filters.ExcludeBlockedSellers {
 		conditions = append(conditions, "NOT "+sellerBlockedExpr)
 	}
 	if filters.Search != nil {

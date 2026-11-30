@@ -33,12 +33,12 @@ func (u *usecase) List(ctx context.Context, req ListRequest) (ListResponse, erro
 	// or in timeout (BR-PROD-001).
 	active := domain.StatusActive
 	products, total, err := u.repo.FindAll(ctx, shared.ProductFilters{
-		Status:       &active,
-		SellableOnly: true,
-		Category:     nonBlank(req.Category),
-		MinPrice:     req.MinPrice,
-		MaxPrice:     req.MaxPrice,
-		Search:       nonBlank(req.Search),
+		Status:                &active,
+		ExcludeBlockedSellers: true,
+		Category:              nonBlank(req.Category),
+		MinPrice:              req.MinPrice,
+		MaxPrice:              req.MaxPrice,
+		Search:                nonBlank(req.Search),
 	}, limit, offset)
 	if err != nil {
 		return ListResponse{}, apperrors.NewInternalServer(err.Error())

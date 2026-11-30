@@ -40,11 +40,8 @@ func (u *usecase) Login(ctx context.Context, req LoginRequest) (LoginResponse, e
 		return LoginResponse{}, apperrors.NewUnauthorized("invalid credentials")
 	}
 
-	if user.IsBanned() {
-		return LoginResponse{}, apperrors.NewForbidden("user is banned")
-	}
-	if user.IsInTimeout(time.Now()) {
-		return LoginResponse{}, apperrors.NewForbidden("user is in timeout")
+	if err := user.AccessError(time.Now()); err != nil {
+		return LoginResponse{}, apperrors.NewForbidden(err.Error())
 	}
 
 	token, err := jwtutil.Generate(user.ID, user.Role, user.Email)

@@ -19,7 +19,7 @@ import (
 func ptr[T any](v T) *T { return &v }
 
 // The public listing always asks the repository for active products only.
-var activeOnly = shared.ProductFilters{Status: ptr(domain.StatusActive), SellableOnly: true}
+var activeOnly = shared.ProductFilters{Status: ptr(domain.StatusActive), ExcludeBlockedSellers: true}
 
 func TestList_MapsProductsAndMeta(t *testing.T) {
 	repo := new(mocks.Repository)
@@ -51,12 +51,12 @@ func TestList_EmptyResultIsEmptyArray(t *testing.T) {
 func TestList_PassesTrimmedFilters(t *testing.T) {
 	repo := new(mocks.Repository)
 	want := shared.ProductFilters{
-		Status:       ptr(domain.StatusActive),
-		Category:     ptr("Books"),
-		MinPrice:     ptr(10.0),
-		MaxPrice:     ptr(50.0),
-		Search:       ptr("go"),
-		SellableOnly: true,
+		Status:                ptr(domain.StatusActive),
+		Category:              ptr("Books"),
+		MinPrice:              ptr(10.0),
+		MaxPrice:              ptr(50.0),
+		Search:                ptr("go"),
+		ExcludeBlockedSellers: true,
 	}
 	repo.On("FindAll", mock.Anything, want, 20, 0).Return([]domain.Product{}, 0, nil)
 
