@@ -578,12 +578,12 @@ Unit tests use `testify` with mocked dependencies, so no database is needed. Use
 
 ### Repository integration tests
 
-Unit tests mock the repositories, so a broken query would still pass them. The integration tests run the SQL of the `product`, `user` and `order` repositories (filters, pagination, `ILIKE` escaping, the derived seller block, partial updates, row locks, constraints, the delete guard) against a real PostgreSQL. They sit behind the `integration` build tag, and each test works inside a transaction that is rolled back, so they do not depend on each other. They need a database with the migrations applied:
+Unit tests mock the repositories, so a broken query would still pass them. The integration tests run the SQL of the `product`, `user` and `order` repositories (filters, pagination, `ILIKE` escaping, the derived seller block, partial updates, row locks, constraints, the delete guard) against a real PostgreSQL. They sit behind the `integration` build tag, and each test works inside a transaction that is rolled back, so they do not depend on each other. They need a database with the migrations applied. Every fixture is unique and every test is rolled back, so the development database works even with data in it:
 
 ```bash
 docker compose up -d db
 TEST_DATABASE_URL='postgres://root:12345@localhost:5432/shopping_cart?sslmode=disable' \
-  go test -tags integration ./internal/...
+  go test -tags integration -run Integration ./internal/...
 ```
 
 Without `TEST_DATABASE_URL` they are skipped. In CI they run in the `Migrations` job, right after the migrations are applied.

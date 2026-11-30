@@ -8,14 +8,18 @@
 // migrations applied (db/migrations):
 //
 //	TEST_DATABASE_URL='postgres://root:12345@localhost:5432/shopping_cart?sslmode=disable' \
-//	  go test -tags integration ./...
+//	  go test -tags integration -run Integration ./internal/...
 //
-// Without TEST_DATABASE_URL they are skipped.
+// Without TEST_DATABASE_URL they are skipped. Every fixture is unique and every test is
+// rolled back, so any database with the migrations works, including the development one
+// that already has data.
 package dbtest
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"os"
 	"testing"
 	"time"
@@ -132,4 +136,18 @@ func Order(t *testing.T, tx *sql.Tx, buyerID, productID int, orderStatus string)
 	)
 	require.NoError(t, err)
 	return orderID
+}
+
+// Unique returns prefix plus a random suffix. Fixtures use it for emails and for
+// the search token of a test, so a test never collides with rows that already
+// exist in the database and its listings count only its own rows.
+func Unique(prefix string) string {
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	return prefix + "-" + hex.EncodeToString(b)
+}
+
+// Email returns a unique email address for a fixture user.
+func Email(label string) string {
+	return Unique(label) + "@example.com"
 }

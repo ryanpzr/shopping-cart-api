@@ -20,8 +20,8 @@ func TestIntegrationOrder_HasOrdersWithStatus(t *testing.T) {
 	tx := dbtest.Tx(t)
 	repo := shared.NewRepository(tx)
 	ctx := context.Background()
-	seller := dbtest.User(t, tx, "seller@example.com", "active", nil)
-	buyer := dbtest.User(t, tx, "buyer@example.com", "active", nil)
+	seller := dbtest.User(t, tx, dbtest.Email("seller"), "active", nil)
+	buyer := dbtest.User(t, tx, dbtest.Email("buyer"), "active", nil)
 	product := func(title string) int {
 		return dbtest.Product(t, tx, dbtest.ProductSpec{SellerID: seller, Title: title})
 	}
