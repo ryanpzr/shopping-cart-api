@@ -106,7 +106,7 @@ use a fake unit of work.
 
 **BR-CART-002 — Add item to cart**
 - Required body: `product_id`, `quantity` (> 0)
-- Product must exist and `status = active` → `ErrNotFound` (404)
+- Product must exist, be `status = active` and its seller not banned or in timeout → `ErrNotFound` (404)
 - `product.seller_id` must ≠ `current_user_id` → `ErrForbidden` (403)
 - `product.quantity` >= requested quantity → `ErrConflict` (409) if insufficient
 - If `(cart_id, product_id)` row already exists: add to existing quantity, re-validate combined total against stock, and refresh `price_snapshot` to the current sale price
@@ -127,7 +127,7 @@ use a fake unit of work.
 **BR-CART-005 — Checkout**
 - One transaction: lock the cart (`FOR UPDATE`) and its products (`FOR UPDATE`, ordered by id, so concurrent checkouts cannot deadlock). Concurrent checkouts wait on the locks and **cannot oversell**; a second checkout of the same cart finds no active cart → `409`
 - Empty cart (or no active cart) → `ErrConflict` (409)
-- Re-validates every item: product exists and `status = active` → `409`; `product.seller_id ≠ current_user_id` → `ErrForbidden` (403); `product.quantity >= item.quantity` → `409`
+- Re-validates every item: product exists, `status = active` and its seller not banned or in timeout → `409`; `product.seller_id ≠ current_user_id` → `ErrForbidden` (403); `product.quantity >= item.quantity` → `409`
 - **Prices:** if a product's current sale price differs from the item's `price_snapshot`, the snapshots are refreshed and committed, no order is placed, and the response is `409` ("prices changed"). The buyer never pays a price they did not see; checking out again uses the new prices
 - For each item: decrement `product.quantity`
 - Create `Order` (`status = pending`, `total_price = sum of price_snapshot * quantity`) + `OrderItem` records (`unit_price_snapshot` = price before the discount, `discount_snapshot` = discount; both equal to the cart snapshot at this point)

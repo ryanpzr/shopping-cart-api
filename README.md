@@ -266,8 +266,10 @@ Authorization: Bearer <token>
 
 | Status | Reason |
 |---|---|
-| 401 | Token missing, malformed, or expired |
-| 403 | Token valid but insufficient role |
+| 401 | Token missing, malformed, or expired, or the user no longer exists |
+| 403 | Token valid but insufficient role, or the user is banned / in timeout |
+
+The user is checked on every request: a ban or a timeout applies at once, even to tokens issued before it, and the same token works again after the unban or when the timeout ends. While a seller is banned or in timeout their products are hidden from the catalog and cannot be bought; they keep the active/inactive status the seller chose and come back on their own.
 
 ---
 

@@ -61,6 +61,8 @@ CREATE TABLE users (
 - Header: `Authorization: Bearer <token>`
 - `401` if header missing or token invalid/expired
 - `403` if token valid but role insufficient for the route
+- `403` if the user is `banned` or in a `timeout` with `timeout_until > NOW()`, even with a token issued before the ban: the middleware loads the user on every authenticated request (one lookup by primary key). Unban, or the end of the timeout, restores access with the same token, no new login
+- `401` if the user of a valid token no longer exists
 - Injects `user_id`, `role`, `email` into `gin.Context` for downstream handlers
 
 ## Implementation Checklist

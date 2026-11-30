@@ -75,14 +75,14 @@ without a migration.
 | BR-PROD-006 | `/products/:id` | DELETE | Client (owner) or Admin |
 
 **BR-PROD-001 — List products**
-- Returns only `status = active` products
+- Returns only `status = active` products whose seller is not banned or in an unfinished timeout (the product keeps its own status; it is sellable again as soon as the ban or timeout ends)
 - Query params (all optional): `category`, `min_price`, `max_price`, `search` (matches title, case-insensitive; `%` and `_` match literally)
 - Pagination: `limit` (default 20, capped at 100) and `offset` (default 0); response has `data` and `meta { total, limit, offset }`
 - `min_price`/`max_price` must be >= 0 and `min_price <= max_price`; `category` must be a catalog category → `ErrBadRequest` (400)
 - Response includes `final_price = price * (1 - discount_percentage / 100)`, rounded to 2 decimals, as computed field (`domain.Product.FinalPrice`)
 
 **BR-PROD-002 — Get product by ID**
-- `ErrNotFound` (404) if not found or `status = inactive`
+- `ErrNotFound` (404) if not found, `status = inactive`, or the seller is banned or in an unfinished timeout
 
 **BR-PROD-003 — Create product**
 - Required: `title` (max 255 chars), `price` (> 0, max 1,000,000), `quantity` (>= 0)

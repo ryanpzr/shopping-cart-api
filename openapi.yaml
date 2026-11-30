@@ -29,6 +29,10 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: >-
+        JWT from `/auth/login`. The user is checked on every request: a banned user, or one in an
+        unfinished timeout, gets `403` even with a token issued before the ban, and gets access back
+        with the same token after the unban or when the timeout ends. `401` if the user no longer exists.
 
   schemas:
     # ─── Auth ───────────────────────────────────────────────────────────────
@@ -1072,7 +1076,9 @@ paths:
       tags: [Products]
       summary: List active products (public)
       security: []
-      description: Returns only products with status=active. Supports filters and pagination.
+      description: >-
+        Returns only products with status=active whose seller is not banned or in timeout.
+        Supports filters and pagination.
       parameters:
         - name: category
           in: query
@@ -1231,7 +1237,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: Product not found or inactive
+          description: Product not found, inactive, or its seller is banned or in timeout
           content:
             application/json:
               schema:
@@ -1465,7 +1471,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: Product not found or inactive
+          description: Product not found, inactive, or its seller is banned or in timeout
           content:
             application/json:
               schema:
