@@ -75,17 +75,20 @@ req GET "/admin/users/$BOB_ID/activity" "$ADMIN"; check "activity log without th
 echo "== admin: ban / timeout / unban"
 req PATCH "/admin/users/$BOB_ID/ban" "$ADMIN";  check "ban" 200 "$CODE"; check "  status" banned "$(field status)"
 req POST /auth/login "" "{\"email\":\"bob@example.com\",\"password\":\"$PW\"}"; check "banned user cannot log in" 403 "$CODE"
-req GET /users/me "$BOB";                   observe "banned user's existing token on /users/me" "$CODE"
-req POST /products "$BOB" '{"title":"Banned item","price":10,"quantity":1}'; observe "banned user's existing token creates a product" "$CODE"
+req GET /users/me "$BOB";                   check "banned user's existing token is refused on /users/me" 403 "$CODE"
+req POST /products "$BOB" '{"title":"Banned item","price":10,"quantity":1}'; check "banned user's existing token cannot create a product" 403 "$CODE"
 req PATCH "/admin/users/$BOB_ID/ban" "$ADMIN";  observe "ban an already banned user" "$CODE"
 req PATCH "/admin/users/$BOB_ID/unban" "$ADMIN"; check "unban" 200 "$CODE"; check "  status" active "$(field status)"
 req POST /auth/login "" "{\"email\":\"bob@example.com\",\"password\":\"$PW\"}"; check "unbanned user can log in" 200 "$CODE"
+req GET /users/me "$BOB";                   check "unbanned user's old token works again, without logging in" 200 "$CODE"
 req PATCH "/admin/users/$BOB_ID/timeout" "$ADMIN" '{"duration_hours":2}'; check "timeout 2h" 200 "$CODE"; check "  status" timeout "$(field status)"
 req POST /auth/login "" "{\"email\":\"bob@example.com\",\"password\":\"$PW\"}"; check "user in timeout cannot log in" 403 "$CODE"
+req GET /users/me "$BOB";                   check "user in timeout: the existing token is refused" 403 "$CODE"
 req PATCH "/admin/users/$BOB_ID/timeout" "$ADMIN" '{"duration_hours":0}'; check "timeout with 0 hours" 400 "$CODE"
 req PATCH "/admin/users/$BOB_ID/timeout" "$ADMIN" '{}';                  check "timeout without duration" 400 "$CODE"
 sql "UPDATE users SET timeout_until = NOW() - INTERVAL '1 minute' WHERE id=$BOB_ID" >/dev/null
 req POST /auth/login "" "{\"email\":\"bob@example.com\",\"password\":\"$PW\"}"; check "login after timeout expired" 200 "$CODE"
+req GET /users/me "$BOB";                   check "  and the existing token works again, without logging in" 200 "$CODE"
 req PATCH /admin/users/99999/ban "$ADMIN";  check "ban missing user" 404 "$CODE"
 req PATCH "/admin/users/$ADMIN_ID/ban" "$ADMIN"; observe "admin bans themself" "$CODE"
 sql "UPDATE users SET status='active', timeout_until=NULL WHERE id=$ADMIN_ID" >/dev/null
@@ -94,13 +97,33 @@ echo "== cross-module: product owned by a user who is later banned"
 req POST /auth/login "" "{\"email\":\"alice@example.com\",\"password\":\"$PW\"}"; ALICE=$(field token)
 req POST /products "$ALICE" '{"title":"Alice lamp","price":20,"quantity":1,"category":"Home & Garden"}'; check "create product" 201 "$CODE"; PID=$(field id)
 check "  seller_id is the user" "$ALICE_ID" "$(field seller_id)"
+req GET /carts/me "$BOB" >/dev/null
+req POST /carts/me/items "$BOB" "{\"product_id\":$PID,\"quantity\":1}"; check "buyer adds the seller's product to the cart" 200 "$CODE"
+req PATCH "/admin/users/$ALICE_ID/ban" "$ADMIN"; check "ban the seller" 200 "$CODE"
+req GET "/products/$PID";                   check "banned seller's product is hidden (detail)" 404 "$CODE"
+req GET /products;                          check "  and hidden from the listing" "" "$(printf '%s' "$BODY" | grep -o "\"id\":$PID,")"
+req POST /carts/me/items "$BOB" "{\"product_id\":$PID,\"quantity\":1}"; check "  and cannot be added to a cart" 404 "$CODE"
+req POST /carts/me/checkout "$BOB";         check "  and a cart that already has it cannot check out" 409 "$CODE"
+req GET /users/me "$ALICE";                 check "banned seller's old token is refused" 403 "$CODE"
+req PATCH "/admin/users/$ALICE_ID/unban" "$ADMIN"; check "unban the seller" 200 "$CODE"
+req GET "/products/$PID";                   check "product is public again, with no change to it" 200 "$CODE"
+req GET /users/me "$ALICE";                 check "seller's old token works again, without logging in" 200 "$CODE"
+req PATCH "/admin/users/$ALICE_ID/timeout" "$ADMIN" '{"duration_hours":2}'; check "timeout the seller" 200 "$CODE"
+req GET "/products/$PID";                   check "product of a seller in timeout is hidden" 404 "$CODE"
+sql "UPDATE users SET timeout_until = NOW() - INTERVAL '1 minute' WHERE id=$ALICE_ID" >/dev/null
+req GET "/products/$PID";                   check "when the timeout ends the product is back on its own" 200 "$CODE"
+req GET /users/me "$ALICE";                 check "  and so is the seller's access" 200 "$CODE"
+req POST /carts/me/checkout "$BOB";         check "  and the buyer can check out" 201 "$CODE"
+sql "UPDATE users SET status='active', timeout_until=NULL WHERE id=$ALICE_ID" >/dev/null
+req PATCH "/products/$PID/status" "$ALICE"; check "seller deactivates the product herself" 200 "$CODE"
 req PATCH "/admin/users/$ALICE_ID/ban" "$ADMIN" >/dev/null
-req GET "/products/$PID";                   observe "banned seller's product stays public" "$CODE"
 req PATCH "/admin/users/$ALICE_ID/unban" "$ADMIN" >/dev/null
+req GET "/products/$PID";                   check "unban keeps what the seller chose: still inactive" 404 "$CODE"
 req POST /products "$ALICE" '{"title":"Alice desk","price":90,"quantity":1}'; PID2=$(field id)
 fk=$(sql "DELETE FROM users WHERE id=$ALICE_ID" 2>&1 | grep -o 'products_seller_id_fkey' | head -1)
 check "deleting a seller with products is blocked by the FK" products_seller_id_fkey "$fk"
-req DELETE "/products/$PID" "$ADMIN";       check "admin deletes it" 200 "$CODE"
+req DELETE "/products/$PID" "$ADMIN";       check "a product that already has an order cannot be deleted" 409 "$CODE"
+req DELETE "/products/$PID2" "$ADMIN";      check "admin deletes the other product" 200 "$CODE"
 
 echo
 summary
