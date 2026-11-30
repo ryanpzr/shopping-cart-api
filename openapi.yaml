@@ -269,7 +269,7 @@ components:
           example: Noise-cancelling over-ear headphones
         price:
           type: number
-          format: float
+          multipleOf: 0.01
           example: 199.90
         discount_percentage:
           type: integer
@@ -278,7 +278,7 @@ components:
           example: 10
         final_price:
           type: number
-          format: float
+          multipleOf: 0.01
           description: Computed — price * (1 - discount_percentage / 100), rounded to 2 decimals
           example: 179.91
         quantity:
@@ -338,7 +338,8 @@ components:
           example: Noise-cancelling over-ear headphones
         price:
           type: number
-          format: float
+          multipleOf: 0.01
+          description: At most two decimal places; more is rejected with 400
           minimum: 0.01
           maximum: 1000000
           example: 199.90
@@ -379,7 +380,8 @@ components:
           example: Updated description
         price:
           type: number
-          format: float
+          multipleOf: 0.01
+          description: At most two decimal places; more is rejected with 400
           minimum: 0.01
           maximum: 1000000
           example: 149.90
@@ -1103,6 +1105,7 @@ paths:
           schema:
             type: number
             minimum: 0
+            multipleOf: 0.01
           example: 10.00
         - name: max_price
           in: query
@@ -1110,6 +1113,7 @@ paths:
           schema:
             type: number
             minimum: 0
+            multipleOf: 0.01
           example: 500.00
         - name: search
           in: query

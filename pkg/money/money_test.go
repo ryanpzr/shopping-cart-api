@@ -12,14 +12,21 @@ import (
 
 func TestParse(t *testing.T) {
 	tests := map[string]int64{
-		"89.90": 8990, "89.9": 8990, "89": 8900, "0.01": 1, ".5": 50, "-1.25": -125, " 10.00 ": 1000,
+		"89.90": 8990, "89.9": 8990, "89": 8900, "0.01": 1, ".5": 50, "-1.25": -125, " 10.00 ": 1000, "+5": 500, "10.": 1000,
+		"92233720368547757.99": 9223372036854775799, // the largest amount that fits
 	}
 	for in, want := range tests {
 		got, err := money.Parse(in)
 		require.NoError(t, err, in)
 		assert.Equal(t, want, got.Cents(), in)
 	}
-	for _, bad := range []string{"1.234", "abc", "1.x"} {
+	for _, bad := range []string{
+		"1.234", "abc", "1.x",
+		"", "-", ".", "+", // nothing to read
+		"--5", "+-5", "5.-1", "5.+1", "1 0", // only one sign, only digits
+		"1e2", "9.5e-1", // no exponent notation
+		"184467440737095517", "92233720368547758", // would overflow int64 cents
+	} {
 		_, err := money.Parse(bad)
 		assert.Error(t, err, bad)
 	}
@@ -100,4 +107,17 @@ func TestJSON(t *testing.T) {
 	assert.Equal(t, int64(8990), in.Price.Cents())
 	assert.Error(t, json.Unmarshal([]byte(`{"price":"89.9"}`), &in))
 	assert.Error(t, json.Unmarshal([]byte(`{"price":1.999}`), &in))
+}
+
+func TestUnmarshalParam(t *testing.T) {
+	var m money.Money
+	require.NoError(t, m.UnmarshalParam("10.5"))
+	assert.Equal(t, money.FromCents(1050), m)
+
+	require.NoError(t, m.UnmarshalParam("7"))
+	assert.Equal(t, money.FromCents(700), m)
+
+	assert.Error(t, m.UnmarshalParam("10.999"), "more than two decimals")
+	assert.Error(t, m.UnmarshalParam("abc"))
+	assert.Error(t, m.UnmarshalParam(""))
 }

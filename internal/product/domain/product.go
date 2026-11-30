@@ -17,7 +17,7 @@ type Product struct {
 	Photo              *string
 	Title              string
 	Description        *string
-	Price              float64
+	Price              money.Money
 	DiscountPercentage int
 	Quantity           int
 	Status             string
@@ -29,20 +29,10 @@ type Product struct {
 	UpdatedAt     time.Time
 }
 
-// UnitPrice is the price before the discount, as money.
-func (p Product) UnitPrice() money.Money {
-	return money.FromFloat(p.Price)
-}
-
 // SalePrice is the price after the discount, rounded half up to cents. It is
 // the single source of the price a buyer pays (cart snapshots, orders).
 func (p Product) SalePrice() money.Money {
-	return p.UnitPrice().ApplyDiscount(p.DiscountPercentage)
-}
-
-// FinalPrice is SalePrice as a decimal number, for the product API responses.
-func (p Product) FinalPrice() float64 {
-	return p.SalePrice().Float64()
+	return p.Price.ApplyDiscount(p.DiscountPercentage)
 }
 
 func (p Product) IsActive() bool {

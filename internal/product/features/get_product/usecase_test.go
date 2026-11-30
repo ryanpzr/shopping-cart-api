@@ -13,6 +13,7 @@ import (
 	getproduct "github.com/ryanpzr/shopping-cart-api/internal/product/features/get_product"
 	"github.com/ryanpzr/shopping-cart-api/internal/product/shared/mocks"
 	"github.com/ryanpzr/shopping-cart-api/pkg/apperrors"
+	"github.com/ryanpzr/shopping-cart-api/pkg/money"
 )
 
 func assertAppError(t *testing.T, err error, code int) {
@@ -25,14 +26,14 @@ func assertAppError(t *testing.T, err error, code int) {
 func TestGet_ActiveProduct(t *testing.T) {
 	repo := new(mocks.Repository)
 	repo.On("FindByID", mock.Anything, 3).Return(&domain.Product{
-		ID: 3, SellerID: 1, Title: "Desk", Price: 500, DiscountPercentage: 10, Quantity: 4, Status: domain.StatusActive,
+		ID: 3, SellerID: 1, Title: "Desk", Price: money.FromFloat(500), DiscountPercentage: 10, Quantity: 4, Status: domain.StatusActive,
 	}, nil)
 
 	resp, err := getproduct.NewUsecase(repo).Get(context.Background(), 3)
 
 	require.NoError(t, err)
 	assert.Equal(t, 3, resp.ID)
-	assert.Equal(t, 450.0, resp.FinalPrice)
+	assert.Equal(t, money.FromFloat(450.0), resp.FinalPrice)
 }
 
 func TestGet_InactiveProductIsNotFound(t *testing.T) {

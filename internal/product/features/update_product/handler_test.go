@@ -13,6 +13,7 @@ import (
 
 	updateproduct "github.com/ryanpzr/shopping-cart-api/internal/product/features/update_product"
 	"github.com/ryanpzr/shopping-cart-api/pkg/apperrors"
+	"github.com/ryanpzr/shopping-cart-api/pkg/money"
 )
 
 type mockUsecase struct{ mock.Mock }
@@ -53,7 +54,7 @@ func TestUpdateHandler_DistinguishesNullFromOmitted(t *testing.T) {
 	uc.On("Update", mock.Anything, 3, 7, mock.MatchedBy(func(r updateproduct.UpdateRequest) bool {
 		return r.Category.Set && r.Category.Value == nil && // explicit null
 			!r.Photo.Set && // omitted
-			r.Price.Set && *r.Price.Value == 9.5
+			r.Price.Set && *r.Price.Value == money.FromFloat(9.5)
 	})).Return(updateproduct.ProductResponse{ID: 3}, nil)
 
 	w := put(uc, "/products/3", `{"category":null,"price":9.5}`)
@@ -91,4 +92,11 @@ func TestUpdateHandler_Forbidden(t *testing.T) {
 	w := put(uc, "/products/3", `{"title":"New"}`)
 
 	assert.Equal(t, http.StatusForbidden, w.Code)
+}
+
+func TestUpdateHandler_MoreThanTwoDecimalsIs400(t *testing.T) {
+	uc := new(mockUsecase)
+	w := put(uc, "/products/3", `{"price":9.999}`)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	uc.AssertNotCalled(t, "Update", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 }

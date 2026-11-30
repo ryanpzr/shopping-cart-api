@@ -14,6 +14,7 @@ import (
 	updateproduct "github.com/ryanpzr/shopping-cart-api/internal/product/features/update_product"
 	"github.com/ryanpzr/shopping-cart-api/internal/product/shared/mocks"
 	"github.com/ryanpzr/shopping-cart-api/pkg/apperrors"
+	"github.com/ryanpzr/shopping-cart-api/pkg/money"
 	"github.com/ryanpzr/shopping-cart-api/pkg/outbox"
 	outboxmocks "github.com/ryanpzr/shopping-cart-api/pkg/outbox/mocks"
 )
@@ -37,7 +38,7 @@ func assertAppError(t *testing.T, err error, code int) {
 
 func owned() *domain.Product {
 	return &domain.Product{
-		ID: 3, SellerID: 7, Title: "Old", Price: 100, Quantity: 1, Status: domain.StatusActive,
+		ID: 3, SellerID: 7, Title: "Old", Price: money.FromCents(100 * 100), Quantity: 1, Status: domain.StatusActive,
 		Photo: ptr("https://cdn.example.com/a.jpg"), Description: ptr("desc"), Category: ptr("Books"),
 	}
 }
@@ -53,17 +54,17 @@ func TestUpdate_PartialUpdateKeepsOtherFieldsAndEmitsTheEvent(t *testing.T) {
 	uow := mocks.NewUnitOfWork()
 	uow.Products.On("LockByID", mock.Anything, 3).Return(owned(), nil)
 	uow.Products.On("Update", mock.Anything, mock.MatchedBy(func(p domain.Product) bool {
-		return p.ID == 3 && p.Price == 80 && p.DiscountPercentage == 50 &&
+		return p.ID == 3 && p.Price == money.FromCents(80*100) && p.DiscountPercentage == 50 &&
 			p.Title == "Old" && p.Quantity == 1 && *p.Category == "Books" && *p.Description == "desc"
-	})).Return(domain.Product{ID: 3, SellerID: 7, Title: "Old", Price: 80, DiscountPercentage: 50}, nil)
+	})).Return(domain.Product{ID: 3, SellerID: 7, Title: "Old", Price: money.FromCents(80 * 100), DiscountPercentage: 50}, nil)
 	uow.Outbox.On("Insert", mock.Anything, outboxmocks.Matches(outbox.EventProductUpdated, 7,
 		map[string]any{"product_id": 3, "changed_fields": []string{"discount_percentage", "price"}})).Return(nil)
 
 	resp, err := updateproduct.NewUsecase(uow).Update(context.Background(), 3, 7,
-		updateproduct.UpdateRequest{Price: set(80.0), DiscountPercentage: set(50)})
+		updateproduct.UpdateRequest{Price: set(money.FromCents(80 * 100)), DiscountPercentage: set(50)})
 
 	require.NoError(t, err)
-	assert.Equal(t, 40.0, resp.FinalPrice)
+	assert.Equal(t, money.FromCents(40*100), resp.FinalPrice)
 	assert.True(t, uow.Committed)
 	uow.Products.AssertExpectations(t)
 	uow.Outbox.AssertExpectations(t)
@@ -112,7 +113,7 @@ func TestUpdate_AcceptsZeroQuantity(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 0, resp.Quantity)
 	assert.Equal(t, "Old", resp.Title, "the saved product is echoed back, not a zero value")
-	assert.Equal(t, 100.0, resp.Price)
+	assert.Equal(t, money.FromCents(100*100), resp.Price)
 }
 
 func TestUpdate_NotOwner(t *testing.T) {
@@ -168,12 +169,12 @@ func TestUpdate_BadRequests(t *testing.T) {
 	}{
 		{"empty body", updateproduct.UpdateRequest{}},
 		{"null title", updateproduct.UpdateRequest{Title: null[string]()}},
-		{"null price", updateproduct.UpdateRequest{Price: null[float64]()}},
+		{"null price", updateproduct.UpdateRequest{Price: null[money.Money]()}},
 		{"null discount", updateproduct.UpdateRequest{DiscountPercentage: null[int]()}},
 		{"null quantity", updateproduct.UpdateRequest{Quantity: null[int]()}},
 		{"blank title", updateproduct.UpdateRequest{Title: set(" ")}},
-		{"zero price", updateproduct.UpdateRequest{Price: set(0.0)}},
-		{"price above limit", updateproduct.UpdateRequest{Price: set(2_000_000.0)}},
+		{"zero price", updateproduct.UpdateRequest{Price: set(money.FromCents(0))}},
+		{"price above limit", updateproduct.UpdateRequest{Price: set(domain.MaxPrice * 2)}},
 		{"discount above 80", updateproduct.UpdateRequest{DiscountPercentage: set(81)}},
 		{"unknown category", updateproduct.UpdateRequest{Category: set("books")}},
 		{"negative quantity", updateproduct.UpdateRequest{Quantity: set(-3)}},

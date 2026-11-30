@@ -102,7 +102,7 @@ Marketplace-style shopping cart API. Reference this document before implementing
 
 **BR-PROD-001 — List products**
 - Returns only `status = active` products whose seller is not banned or in timeout
-- Supports query filters: `category`, `min_price`, `max_price`, `search` (matches title)
+- Supports query filters: `category`, `min_price`, `max_price` (at most 2 decimal places), `search` (matches title)
 - Paginated with `limit` (default 20, max 100) and `offset`
 - `final_price = price * (1 - discount_percentage / 100)`, rounded to 2 decimals
 
@@ -110,7 +110,7 @@ Marketplace-style shopping cart API. Reference this document before implementing
 - `ErrNotFound` if not found, `status ≠ active`, or the seller is banned or in timeout
 
 **BR-PROD-003 — Create product**
-- Required: `title` (max 255 chars), `price` (> 0, max 1,000,000), `quantity` (>= 0)
+- Required: `title` (max 255 chars), `price` (> 0, max 1,000,000, at most 2 decimal places), `quantity` (>= 0)
 - Optional: `photo`, `description`, `category` (one of the fixed catalog categories), `discount_percentage` (0–80, to keep a minimum margin)
 - `seller_id` is set from the authenticated user's token (not from request body)
 - Default `status`: `active`
@@ -118,7 +118,7 @@ Marketplace-style shopping cart API. Reference this document before implementing
 **BR-PROD-004 — Update product (partial)**
 - Only the owner can edit → `ErrForbidden`
 - At least one field must be provided
-- `price` must be > 0 and at most 1,000,000 if provided
+- `price` must be > 0, at most 1,000,000 and have at most 2 decimal places if provided
 - `discount_percentage` must be 0–80 if provided
 - `quantity` must be >= 0 if provided
 - `seller_id` cannot be changed

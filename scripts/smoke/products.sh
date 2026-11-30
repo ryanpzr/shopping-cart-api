@@ -28,6 +28,11 @@ req POST /products "$A" '{"title":"X","price":10}';                             
 req POST /products "$A" '{"title":"X","price":10,"quantity":1,"discount_percentage":81}'; check "create with discount 81" 400 "$CODE"
 req POST /products "$A" '{"title":"X","price":10,"quantity":1,"category":"books"}';      check "create with unknown category (case matters)" 400 "$CODE"
 req POST /products "$A" '{"title":"X","price":1000000.01,"quantity":1}';                  check "create with price above 1,000,000" 400 "$CODE"
+req POST /products "$A" '{"title":"X","price":10.999,"quantity":1}';                        check "create with 3 decimal places" 400 "$CODE"
+req POST /products "$A" '{"title":"X","price":184467440737095517,"quantity":1}'; check "create with a price that wraps int64 cents" 400 "$CODE"
+req POST /products "$A" '{"title":"X","price":0.001,"quantity":1}';                         check "create with price 0.001 (not representable)" 400 "$CODE"
+req POST /products "$A" '{"title":"Cents","price":0.10,"quantity":1}';                       check "create with price 0.10" 201 "$CODE"; check "  price kept exactly" 0.10 "$(field price)"; CENTS=$(field id)
+req DELETE "/products/$CENTS" "$A" >/dev/null
 
 echo "== list / get (public)"
 req GET /products;                           check "list" 200 "$CODE"; check "  total" 3 "$(field total)"
@@ -42,18 +47,21 @@ req GET "/products?limit=1";                 check "  limit=1 -> meta.limit" 1 "
 req GET "/products?limit=1000";              check "  limit=1000 capped -> meta.limit" 100 "$(field limit)"
 req GET "/products?min_price=50&max_price=10"; check "list with min_price > max_price" 400 "$CODE"
 req GET "/products?min_price=abc";           check "list with min_price=abc" 400 "$CODE"
+req GET "/products?min_price=10.999";       check "list with 3 decimal places in min_price" 400 "$CODE"
+req GET "/products?max_price=";             check "list with empty max_price" 400 "$CODE"
 req GET "/products/$P1";                     check "get by id" 200 "$CODE"
 req GET /products/99999;                     check "get missing id" 404 "$CODE"
 req GET /products/abc;                       check "get invalid id" 400 "$CODE"
 
 echo "== update"
 req PUT "/products/$P1" "$A" '{"price":100,"discount_percentage":50}'; check "partial update by owner" 200 "$CODE"
-check "  final_price recalculated" 50 "$(field final_price)"
+check "  final_price recalculated" 50.00 "$(field final_price)"
 check "  title untouched" "Mechanical keyboard 75%" "$(field title)"
 req PUT "/products/$P1" "$B" '{"price":1}';    check "update by non-owner" 403 "$CODE"
 req PUT "/products/$P1" "$A" '{}';             check "update with empty body" 400 "$CODE"
 req PUT "/products/$P1" "$A" '{"quantity":-1}'; check "update with negative quantity" 400 "$CODE"
 req PUT /products/99999 "$A" '{"price":1}';    check "update missing id" 404 "$CODE"
+req PUT "/products/$P1" "$A" '{"price":9.999}'; check "update with 3 decimal places" 400 "$CODE"
 req PUT "/products/$P2" "$A" '{"description":"Warm light","photo":"https://cdn.example.com/l.jpg"}'
 check "set description and photo" 200 "$CODE"; check "  description set" "Warm light" "$(field description)"
 req PUT "/products/$P2" "$A" '{"category":null,"description":null,"photo":null}'

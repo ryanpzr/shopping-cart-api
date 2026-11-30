@@ -51,7 +51,7 @@ CREATE INDEX idx_products_category  ON products(category);
 | Rule | Value | Reason |
 |---|---|---|
 | `discount_percentage` | 0–80 | The marketplace keeps a minimum margin. Enforced by the domain; the schema only keeps the structural `0–100` check, so changing the cap needs no migration |
-| `price` | > 0 and <= 1,000,000 | Guards against input errors and abuse |
+| `price` | > 0 and <= 1,000,000, at most 2 decimal places | Guards against input errors and abuse; handled as integer cents (`money.Money`) |
 | `quantity` | >= 0 | 0 means sold out: checkout can bring stock to 0 and sellers can set it; buying is blocked by the cart stock check (`ErrConflict`) |
 
 ## Categories
@@ -78,14 +78,14 @@ without a migration.
 - Returns only `status = active` products whose seller is not banned or in an unfinished timeout (the product keeps its own status; it is sellable again as soon as the ban or timeout ends)
 - Query params (all optional): `category`, `min_price`, `max_price`, `search` (matches title, case-insensitive; `%` and `_` match literally)
 - Pagination: `limit` (default 20, capped at 100) and `offset` (default 0); response has `data` and `meta { total, limit, offset }`
-- `min_price`/`max_price` must be >= 0 and `min_price <= max_price`; `category` must be a catalog category → `ErrBadRequest` (400)
-- Response includes `final_price = price * (1 - discount_percentage / 100)`, rounded to 2 decimals, as computed field (`domain.Product.FinalPrice`)
+- `min_price`/`max_price` must be >= 0, have at most 2 decimal places, and `min_price <= max_price`; `category` must be a catalog category → `ErrBadRequest` (400)
+- Response includes `final_price = price * (1 - discount_percentage / 100)`, rounded half up to cents, as computed field (`domain.Product.SalePrice`)
 
 **BR-PROD-002 — Get product by ID**
 - `ErrNotFound` (404) if not found, `status = inactive`, or the seller is banned or in an unfinished timeout
 
 **BR-PROD-003 — Create product**
-- Required: `title` (max 255 chars), `price` (> 0, max 1,000,000), `quantity` (>= 0)
+- Required: `title` (max 255 chars), `price` (> 0, max 1,000,000, at most 2 decimal places), `quantity` (>= 0)
 - `category` optional; if provided, must be one of the catalog categories (see Categories) → `ErrBadRequest` (400)
 - Optional: `photo`, `description`, `category`, `discount_percentage` (0–80, defaults to 0)
 - `seller_id` is injected from JWT — not accepted from request body
@@ -96,7 +96,7 @@ without a migration.
 - Only owner (`seller_id = current_user_id`) can edit → `ErrForbidden` (403)
 - `ErrNotFound` (404) if product does not exist
 - At least one field must be provided → `ErrBadRequest` (400)
-- `price` must be > 0 and at most 1,000,000 if provided → `ErrBadRequest` (400)
+- `price` must be > 0, at most 1,000,000 and have at most 2 decimal places if provided → `ErrBadRequest` (400)
 - `discount_percentage` must be 0–80 if provided → `ErrBadRequest` (400)
 - `quantity` must be >= 0 if provided → `ErrBadRequest` (400)
 - `seller_id` is ignored even if sent in body

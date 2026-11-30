@@ -49,34 +49,59 @@ func (m Money) String() string {
 	return fmt.Sprintf("%s%d.%02d", sign, c/100, c%100)
 }
 
-// Parse reads a decimal string with at most two decimal places.
+// maxWhole is the largest whole part whose amount in cents still fits in an int64.
+const maxWhole = (math.MaxInt64 - 99) / 100
+
+// Parse reads a decimal string with at most two decimal places: an optional
+// single sign, digits, and optionally a dot with up to two digits. Anything else
+// (exponent notation, a second sign, spaces inside, an amount too large for
+// int64 cents) is an error.
 func Parse(s string) (Money, error) {
+	orig := s
 	s = strings.TrimSpace(s)
-	neg := strings.HasPrefix(s, "-")
-	s = strings.TrimPrefix(strings.TrimPrefix(s, "-"), "+")
+	neg := false
+	switch {
+	case strings.HasPrefix(s, "-"):
+		neg = true
+		s = s[1:]
+	case strings.HasPrefix(s, "+"):
+		s = s[1:]
+	}
 
 	whole, frac, _ := strings.Cut(s, ".")
-	if whole == "" {
-		whole = "0"
+	if whole == "" && frac == "" {
+		return 0, fmt.Errorf("money: empty amount %q", orig)
 	}
 	if len(frac) > 2 {
-		return 0, fmt.Errorf("money: %q has more than two decimal places", s)
+		return 0, fmt.Errorf("money: %q has more than two decimal places", orig)
+	}
+	if !onlyDigits(whole) || !onlyDigits(frac) {
+		return 0, fmt.Errorf("money: invalid amount %q", orig)
+	}
+	if whole == "" {
+		whole = "0"
 	}
 	frac += strings.Repeat("0", 2-len(frac))
 
 	w, err := strconv.ParseInt(whole, 10, 64)
-	if err != nil {
-		return 0, fmt.Errorf("money: invalid amount %q", s)
+	if err != nil || w > maxWhole {
+		return 0, fmt.Errorf("money: amount %q is too large", orig)
 	}
-	f, err := strconv.ParseInt(frac, 10, 64)
-	if err != nil {
-		return 0, fmt.Errorf("money: invalid amount %q", s)
-	}
+	f, _ := strconv.ParseInt(frac, 10, 64) // two digits, checked above
 	cents := w*100 + f
 	if neg {
 		cents = -cents
 	}
 	return Money(cents), nil
+}
+
+func onlyDigits(s string) bool {
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // Scan implements sql.Scanner for NUMERIC columns.
@@ -117,6 +142,17 @@ func (m *Money) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("money: %w", err)
 	}
 	parsed, err := Parse(n.String())
+	if err != nil {
+		return err
+	}
+	*m = parsed
+	return nil
+}
+
+// UnmarshalParam lets Gin bind a query or form parameter (e.g. ?min_price=10.5)
+// without going through float64. More than two decimal places is an error.
+func (m *Money) UnmarshalParam(param string) error {
+	parsed, err := Parse(param)
 	if err != nil {
 		return err
 	}
