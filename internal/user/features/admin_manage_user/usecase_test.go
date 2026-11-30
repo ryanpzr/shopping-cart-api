@@ -1,6 +1,8 @@
 package adminmanageuser_test
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -10,41 +12,22 @@ import (
 
 	"github.com/ryanpzr/shopping-cart-api/internal/user/domain"
 	adminmanageuser "github.com/ryanpzr/shopping-cart-api/internal/user/features/admin_manage_user"
+	usermocks "github.com/ryanpzr/shopping-cart-api/internal/user/shared/mocks"
 	"github.com/ryanpzr/shopping-cart-api/pkg/apperrors"
 )
-
-type mockRepo struct{ mock.Mock }
-
-func (m *mockRepo) FindByID(id int) (*domain.User, error) {
-	args := m.Called(id)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).(*domain.User), args.Error(1)
-}
-func (m *mockRepo) UpdateStatus(id int, status string, t *time.Time) (domain.User, error) {
-	args := m.Called(id, status, t)
-	return args.Get(0).(domain.User), args.Error(1)
-}
-func (m *mockRepo) FindByEmail(email string) (*domain.User, error)        { return nil, nil }
-func (m *mockRepo) Create(u domain.User) (domain.User, error)             { return domain.User{}, nil }
-func (m *mockRepo) FindAll(limit, offset int) ([]domain.User, int, error) { return nil, 0, nil }
-func (m *mockRepo) UpdateProfile(id int, name, email string) (domain.User, error) {
-	return domain.User{}, nil
-}
 
 var clientUser = &domain.User{ID: 2, Name: "Bob", Email: "bob@example.com", Role: "client", Status: "active"}
 var adminUser = &domain.User{ID: 1, Name: "Admin", Email: "admin@example.com", Role: "admin", Status: "active"}
 
 func TestBanUser_Success(t *testing.T) {
-	repo := new(mockRepo)
-	repo.On("FindByID", 2).Return(clientUser, nil)
-	repo.On("UpdateStatus", 2, "banned", (*time.Time)(nil)).Return(
+	repo := new(usermocks.Repository)
+	repo.On("FindByID", mock.Anything, 2).Return(clientUser, nil)
+	repo.On("UpdateStatus", mock.Anything, 2, "banned", (*time.Time)(nil)).Return(
 		domain.User{ID: 2, Status: "banned"}, nil,
 	)
 
 	uc := adminmanageuser.NewUsecase(repo)
-	resp, err := uc.BanUser(2)
+	resp, err := uc.BanUser(context.Background(), 2)
 
 	require.NoError(t, err)
 	assert.Equal(t, "banned", resp.Status)
@@ -52,11 +35,11 @@ func TestBanUser_Success(t *testing.T) {
 }
 
 func TestBanUser_TargetIsAdmin(t *testing.T) {
-	repo := new(mockRepo)
-	repo.On("FindByID", 1).Return(adminUser, nil)
+	repo := new(usermocks.Repository)
+	repo.On("FindByID", mock.Anything, 1).Return(adminUser, nil)
 
 	uc := adminmanageuser.NewUsecase(repo)
-	_, err := uc.BanUser(1)
+	_, err := uc.BanUser(context.Background(), 1)
 
 	require.Error(t, err)
 	var appErr *apperrors.AppError
@@ -65,14 +48,14 @@ func TestBanUser_TargetIsAdmin(t *testing.T) {
 }
 
 func TestTimeoutUser_Success(t *testing.T) {
-	repo := new(mockRepo)
-	repo.On("FindByID", 2).Return(clientUser, nil)
-	repo.On("UpdateStatus", 2, "timeout", mock.AnythingOfType("*time.Time")).Return(
+	repo := new(usermocks.Repository)
+	repo.On("FindByID", mock.Anything, 2).Return(clientUser, nil)
+	repo.On("UpdateStatus", mock.Anything, 2, "timeout", mock.AnythingOfType("*time.Time")).Return(
 		domain.User{ID: 2, Status: "timeout"}, nil,
 	)
 
 	uc := adminmanageuser.NewUsecase(repo)
-	resp, err := uc.TimeoutUser(2, 3)
+	resp, err := uc.TimeoutUser(context.Background(), 2, 3)
 
 	require.NoError(t, err)
 	assert.Equal(t, "timeout", resp.Status)
@@ -80,11 +63,11 @@ func TestTimeoutUser_Success(t *testing.T) {
 }
 
 func TestTimeoutUser_TargetIsAdmin(t *testing.T) {
-	repo := new(mockRepo)
-	repo.On("FindByID", 1).Return(adminUser, nil)
+	repo := new(usermocks.Repository)
+	repo.On("FindByID", mock.Anything, 1).Return(adminUser, nil)
 
 	uc := adminmanageuser.NewUsecase(repo)
-	_, err := uc.TimeoutUser(1, 2)
+	_, err := uc.TimeoutUser(context.Background(), 1, 2)
 
 	require.Error(t, err)
 	var appErr *apperrors.AppError
@@ -93,16 +76,40 @@ func TestTimeoutUser_TargetIsAdmin(t *testing.T) {
 }
 
 func TestUnbanUser_Success(t *testing.T) {
-	repo := new(mockRepo)
-	repo.On("FindByID", 2).Return(clientUser, nil)
-	repo.On("UpdateStatus", 2, "active", (*time.Time)(nil)).Return(
+	repo := new(usermocks.Repository)
+	repo.On("FindByID", mock.Anything, 2).Return(clientUser, nil)
+	repo.On("UpdateStatus", mock.Anything, 2, "active", (*time.Time)(nil)).Return(
 		domain.User{ID: 2, Status: "active"}, nil,
 	)
 
 	uc := adminmanageuser.NewUsecase(repo)
-	resp, err := uc.UnbanUser(2)
+	resp, err := uc.UnbanUser(context.Background(), 2)
 
 	require.NoError(t, err)
 	assert.Equal(t, "active", resp.Status)
 	repo.AssertExpectations(t)
+}
+
+func TestBanUser_UserNotFound(t *testing.T) {
+	repo := new(usermocks.Repository)
+	repo.On("FindByID", mock.Anything, 9).Return(nil, domain.ErrUserNotFound)
+
+	_, err := adminmanageuser.NewUsecase(repo).BanUser(context.Background(), 9)
+
+	var appErr *apperrors.AppError
+	require.ErrorAs(t, err, &appErr)
+	assert.Equal(t, 404, appErr.Code)
+	repo.AssertNotCalled(t, "UpdateStatus", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestBanUser_UpdateFailureIs500(t *testing.T) {
+	repo := new(usermocks.Repository)
+	repo.On("FindByID", mock.Anything, 2).Return(clientUser, nil)
+	repo.On("UpdateStatus", mock.Anything, 2, "banned", (*time.Time)(nil)).Return(domain.User{}, errors.New("connection refused"))
+
+	_, err := adminmanageuser.NewUsecase(repo).BanUser(context.Background(), 2)
+
+	var appErr *apperrors.AppError
+	require.ErrorAs(t, err, &appErr)
+	assert.Equal(t, 500, appErr.Code)
 }

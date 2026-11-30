@@ -1,5 +1,11 @@
 package adminlistusers
 
+import (
+	"context"
+
+	"github.com/ryanpzr/shopping-cart-api/internal/user/usecaseerr"
+)
+
 type usecase struct {
 	repo Repository
 }
@@ -8,12 +14,12 @@ func NewUsecase(repo Repository) Usecase {
 	return &usecase{repo: repo}
 }
 
-func (u *usecase) ListUsers(page, limit int) (PaginatedResponse, error) {
+func (u *usecase) ListUsers(ctx context.Context, page, limit int) (PaginatedResponse, error) {
 	offset := (page - 1) * limit
 
-	users, total, err := u.repo.FindAll(limit, offset)
+	users, total, err := u.repo.FindAll(ctx, limit, offset)
 	if err != nil {
-		return PaginatedResponse{}, err
+		return PaginatedResponse{}, usecaseerr.Map(err)
 	}
 
 	totalPages := 0

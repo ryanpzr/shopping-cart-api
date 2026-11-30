@@ -1,6 +1,10 @@
 package updateme
 
-import "github.com/ryanpzr/shopping-cart-api/pkg/apperrors"
+import (
+	"context"
+
+	"github.com/ryanpzr/shopping-cart-api/internal/user/usecaseerr"
+)
 
 type usecase struct {
 	repo Repository
@@ -10,10 +14,10 @@ func NewUsecase(repo Repository) Usecase {
 	return &usecase{repo: repo}
 }
 
-func (u *usecase) UpdateMe(userID int, req UpdateMeRequest) (UpdateMeResponse, error) {
-	current, err := u.repo.FindByID(userID)
+func (u *usecase) UpdateMe(ctx context.Context, userID int, req UpdateMeRequest) (UpdateMeResponse, error) {
+	current, err := u.repo.FindByID(ctx, userID)
 	if err != nil {
-		return UpdateMeResponse{}, err
+		return UpdateMeResponse{}, usecaseerr.Map(err)
 	}
 
 	// Partial update: keep existing values when the request field is empty.
@@ -23,18 +27,16 @@ func (u *usecase) UpdateMe(userID int, req UpdateMeRequest) (UpdateMeResponse, e
 		finalName = req.Name
 	}
 
+	// A taken email is reported by the repository (unique constraint), so two
+	// concurrent requests cannot both win.
 	finalEmail := current.Email
-	if req.Email != "" && req.Email != current.Email {
-		existing, err := u.repo.FindByEmail(req.Email)
-		if err == nil && existing != nil {
-			return UpdateMeResponse{}, apperrors.NewConflict("email already in use")
-		}
+	if req.Email != "" {
 		finalEmail = req.Email
 	}
 
-	updated, err := u.repo.UpdateProfile(userID, finalName, finalEmail)
+	updated, err := u.repo.UpdateProfile(ctx, userID, finalName, finalEmail)
 	if err != nil {
-		return UpdateMeResponse{}, err
+		return UpdateMeResponse{}, usecaseerr.Map(err)
 	}
 
 	return UpdateMeResponse{

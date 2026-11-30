@@ -36,7 +36,7 @@ func (h *handler) BanUser(c *gin.Context) {
 		apperrors.HandleError(c, err)
 		return
 	}
-	resp, err := h.usecase.BanUser(id)
+	resp, err := h.usecase.BanUser(c.Request.Context(), id)
 	if err != nil {
 		apperrors.HandleError(c, err)
 		return
@@ -61,7 +61,7 @@ func (h *handler) TimeoutUser(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.usecase.TimeoutUser(id, req.DurationHours)
+	resp, err := h.usecase.TimeoutUser(c.Request.Context(), id, req.DurationHours)
 	if err != nil {
 		apperrors.HandleError(c, err)
 		return
@@ -75,7 +75,7 @@ func (h *handler) UnbanUser(c *gin.Context) {
 		apperrors.HandleError(c, err)
 		return
 	}
-	resp, err := h.usecase.UnbanUser(id)
+	resp, err := h.usecase.UnbanUser(c.Request.Context(), id)
 	if err != nil {
 		apperrors.HandleError(c, err)
 		return

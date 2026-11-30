@@ -50,7 +50,7 @@ func (h *handler) UpdateMe(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.usecase.UpdateMe(userID, req)
+	resp, err := h.usecase.UpdateMe(c.Request.Context(), userID, req)
 	if err != nil {
 		apperrors.HandleError(c, err)
 		return

@@ -1,5 +1,11 @@
 package admingetuser
 
+import (
+	"context"
+
+	"github.com/ryanpzr/shopping-cart-api/internal/user/usecaseerr"
+)
+
 type usecase struct {
 	repo Repository
 }
@@ -8,10 +14,10 @@ func NewUsecase(repo Repository) Usecase {
 	return &usecase{repo: repo}
 }
 
-func (u *usecase) GetUser(id int) (AdminUserResponse, error) {
-	user, err := u.repo.FindByID(id)
+func (u *usecase) GetUser(ctx context.Context, id int) (AdminUserResponse, error) {
+	user, err := u.repo.FindByID(ctx, id)
 	if err != nil {
-		return AdminUserResponse{}, err
+		return AdminUserResponse{}, usecaseerr.Map(err)
 	}
 	return AdminUserResponse{
 		ID:           user.ID,

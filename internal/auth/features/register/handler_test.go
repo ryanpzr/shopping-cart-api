@@ -2,6 +2,7 @@ package register_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -19,8 +20,8 @@ type mockRegisterUsecase struct {
 	mock.Mock
 }
 
-func (m *mockRegisterUsecase) Register(req register.RegisterRequest) (register.RegisterResponse, error) {
-	args := m.Called(req)
+func (m *mockRegisterUsecase) Register(ctx context.Context, req register.RegisterRequest) (register.RegisterResponse, error) {
+	args := m.Called(ctx, req)
 	return args.Get(0).(register.RegisterResponse), args.Error(1)
 }
 
@@ -78,7 +79,7 @@ func TestRegisterHandler_ShortPassword(t *testing.T) {
 
 func TestRegisterHandler_Success(t *testing.T) {
 	uc := new(mockRegisterUsecase)
-	uc.On("Register", mock.Anything).Return(register.RegisterResponse{
+	uc.On("Register", mock.Anything, mock.Anything).Return(register.RegisterResponse{
 		User:  register.UserResponse{ID: 1, Email: "a@b.com"},
 		Token: "jwt-token",
 	}, nil)
@@ -90,7 +91,7 @@ func TestRegisterHandler_Success(t *testing.T) {
 
 func TestRegisterHandler_Conflict(t *testing.T) {
 	uc := new(mockRegisterUsecase)
-	uc.On("Register", mock.Anything).Return(register.RegisterResponse{}, apperrors.NewConflict("email already registered"))
+	uc.On("Register", mock.Anything, mock.Anything).Return(register.RegisterResponse{}, apperrors.NewConflict("email already registered"))
 	r := newRegisterRouter(register.NewHandler(uc))
 
 	w := postJSON(r, "/auth/register", map[string]string{"name": "Test", "email": "a@b.com", "password": "password123"})

@@ -1,5 +1,7 @@
 package register
 
+import "context"
+
 type Usecase interface {
-	Register(req RegisterRequest) (RegisterResponse, error)
+	Register(ctx context.Context, req RegisterRequest) (RegisterResponse, error)
 }

@@ -27,7 +27,7 @@ func (h *handler) GetUser(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.usecase.GetUser(id)
+	resp, err := h.usecase.GetUser(c.Request.Context(), id)
 	if err != nil {
 		apperrors.HandleError(c, err)
 		return

@@ -1,9 +1,11 @@
 package adminmanageuser
 
 import (
+	"context"
 	"time"
 
 	"github.com/ryanpzr/shopping-cart-api/internal/user/domain"
+	"github.com/ryanpzr/shopping-cart-api/internal/user/usecaseerr"
 	"github.com/ryanpzr/shopping-cart-api/pkg/apperrors"
 )
 
@@ -15,10 +17,10 @@ func NewUsecase(repo Repository) Usecase {
 	return &usecase{repo: repo}
 }
 
-func (u *usecase) guardNotAdmin(targetID int) (*domain.User, error) {
-	user, err := u.repo.FindByID(targetID)
+func (u *usecase) guardNotAdmin(ctx context.Context, targetID int) (*domain.User, error) {
+	user, err := u.repo.FindByID(ctx, targetID)
 	if err != nil {
-		return nil, err
+		return nil, usecaseerr.Map(err)
 	}
 	if user.Role == "admin" {
 		return nil, apperrors.NewForbidden("cannot manage an admin user")
@@ -38,36 +40,36 @@ func mapToResponse(u domain.User) ManageUserResponse {
 	}
 }
 
-func (u *usecase) BanUser(targetID int) (ManageUserResponse, error) {
-	if _, err := u.guardNotAdmin(targetID); err != nil {
+func (u *usecase) BanUser(ctx context.Context, targetID int) (ManageUserResponse, error) {
+	if _, err := u.guardNotAdmin(ctx, targetID); err != nil {
 		return ManageUserResponse{}, err
 	}
-	updated, err := u.repo.UpdateStatus(targetID, "banned", nil)
+	updated, err := u.repo.UpdateStatus(ctx, targetID, "banned", nil)
 	if err != nil {
-		return ManageUserResponse{}, err
+		return ManageUserResponse{}, usecaseerr.Map(err)
 	}
 	return mapToResponse(updated), nil
 }
 
-func (u *usecase) TimeoutUser(targetID, durationHours int) (ManageUserResponse, error) {
-	if _, err := u.guardNotAdmin(targetID); err != nil {
+func (u *usecase) TimeoutUser(ctx context.Context, targetID, durationHours int) (ManageUserResponse, error) {
+	if _, err := u.guardNotAdmin(ctx, targetID); err != nil {
 		return ManageUserResponse{}, err
 	}
 	until := time.Now().Add(time.Duration(durationHours) * time.Hour)
-	updated, err := u.repo.UpdateStatus(targetID, "timeout", &until)
+	updated, err := u.repo.UpdateStatus(ctx, targetID, "timeout", &until)
 	if err != nil {
-		return ManageUserResponse{}, err
+		return ManageUserResponse{}, usecaseerr.Map(err)
 	}
 	return mapToResponse(updated), nil
 }
 
-func (u *usecase) UnbanUser(targetID int) (ManageUserResponse, error) {
-	if _, err := u.guardNotAdmin(targetID); err != nil {
+func (u *usecase) UnbanUser(ctx context.Context, targetID int) (ManageUserResponse, error) {
+	if _, err := u.guardNotAdmin(ctx, targetID); err != nil {
 		return ManageUserResponse{}, err
 	}
-	updated, err := u.repo.UpdateStatus(targetID, "active", nil)
+	updated, err := u.repo.UpdateStatus(ctx, targetID, "active", nil)
 	if err != nil {
-		return ManageUserResponse{}, err
+		return ManageUserResponse{}, usecaseerr.Map(err)
 	}
 	return mapToResponse(updated), nil
 }

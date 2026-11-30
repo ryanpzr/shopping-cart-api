@@ -1,6 +1,7 @@
 package getme_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -18,8 +19,8 @@ import (
 
 type mockUsecase struct{ mock.Mock }
 
-func (m *mockUsecase) GetMe(userID int) (getme.GetMeResponse, error) {
-	args := m.Called(userID)
+func (m *mockUsecase) GetMe(ctx context.Context, userID int) (getme.GetMeResponse, error) {
+	args := m.Called(ctx, userID)
 	return args.Get(0).(getme.GetMeResponse), args.Error(1)
 }
 
@@ -37,7 +38,7 @@ func newRouter(h getme.Handler, userID interface{}) *gin.Engine {
 
 func TestGetMeHandler_Success(t *testing.T) {
 	uc := new(mockUsecase)
-	uc.On("GetMe", 1).Return(getme.GetMeResponse{
+	uc.On("GetMe", mock.Anything, 1).Return(getme.GetMeResponse{
 		ID:        1,
 		Name:      "Alice",
 		Email:     "alice@example.com",
@@ -74,7 +75,7 @@ func TestGetMeHandler_MissingUserID(t *testing.T) {
 
 func TestGetMeHandler_NotFound(t *testing.T) {
 	uc := new(mockUsecase)
-	uc.On("GetMe", 99).Return(getme.GetMeResponse{}, apperrors.NewNotFound("user not found"))
+	uc.On("GetMe", mock.Anything, 99).Return(getme.GetMeResponse{}, apperrors.NewNotFound("user not found"))
 
 	r := newRouter(getme.NewHandler(uc), 99)
 	w := httptest.NewRecorder()

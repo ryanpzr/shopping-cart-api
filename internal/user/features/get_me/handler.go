@@ -31,7 +31,7 @@ func (h *handler) GetMe(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.usecase.GetMe(userID)
+	resp, err := h.usecase.GetMe(c.Request.Context(), userID)
 	if err != nil {
 		apperrors.HandleError(c, err)
 		return

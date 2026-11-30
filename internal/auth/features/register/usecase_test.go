@@ -1,8 +1,9 @@
 package register_test
 
 import (
+	"context"
+	"errors"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -10,43 +11,15 @@ import (
 
 	"github.com/ryanpzr/shopping-cart-api/internal/auth/features/register"
 	"github.com/ryanpzr/shopping-cart-api/internal/user/domain"
+	usermocks "github.com/ryanpzr/shopping-cart-api/internal/user/shared/mocks"
 	"github.com/ryanpzr/shopping-cart-api/pkg/apperrors"
 )
-
-type mockUserRepo struct {
-	mock.Mock
-}
-
-func (m *mockUserRepo) FindByEmail(email string) (*domain.User, error) {
-	args := m.Called(email)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).(*domain.User), args.Error(1)
-}
-
-func (m *mockUserRepo) Create(user domain.User) (domain.User, error) {
-	args := m.Called(user)
-	return args.Get(0).(domain.User), args.Error(1)
-}
-
-func (m *mockUserRepo) FindByID(id int) (*domain.User, error) { return nil, nil }
-func (m *mockUserRepo) FindAll(limit, offset int) ([]domain.User, int, error) {
-	return nil, 0, nil
-}
-func (m *mockUserRepo) UpdateProfile(id int, name, email string) (domain.User, error) {
-	return domain.User{}, nil
-}
-func (m *mockUserRepo) UpdateStatus(id int, status string, t *time.Time) (domain.User, error) {
-	return domain.User{}, nil
-}
 
 func TestRegisterUsecase_Success(t *testing.T) {
 	t.Setenv("JWT_SECRET", "test-secret")
 
-	repo := new(mockUserRepo)
-	repo.On("FindByEmail", "new@example.com").Return(nil, apperrors.NewNotFound("not found"))
-	repo.On("Create", mock.Anything).Return(domain.User{
+	repo := new(usermocks.Repository)
+	repo.On("Create", mock.Anything, mock.Anything).Return(domain.User{
 		ID:     1,
 		Name:   "New User",
 		Email:  "new@example.com",
@@ -55,7 +28,7 @@ func TestRegisterUsecase_Success(t *testing.T) {
 	}, nil)
 
 	uc := register.NewUsecase(repo)
-	resp, err := uc.Register(register.RegisterRequest{
+	resp, err := uc.Register(context.Background(), register.RegisterRequest{
 		Name:     "New User",
 		Email:    "new@example.com",
 		Password: "password123",
@@ -69,18 +42,36 @@ func TestRegisterUsecase_Success(t *testing.T) {
 }
 
 func TestRegisterUsecase_EmailConflict(t *testing.T) {
-	repo := new(mockUserRepo)
-	repo.On("FindByEmail", "taken@example.com").Return(&domain.User{Email: "taken@example.com"}, nil)
+	// The unique constraint is the only check, so two concurrent registrations
+	// of the same email cannot both succeed.
+	repo := new(usermocks.Repository)
+	repo.On("Create", mock.Anything, mock.Anything).Return(domain.User{}, domain.ErrEmailTaken)
 
 	uc := register.NewUsecase(repo)
-	_, err := uc.Register(register.RegisterRequest{
+	_, err := uc.Register(context.Background(), register.RegisterRequest{
 		Name:     "User",
 		Email:    "taken@example.com",
 		Password: "password123",
 	})
 
-	require.Error(t, err)
 	var appErr *apperrors.AppError
-	assert.ErrorAs(t, err, &appErr)
+	require.ErrorAs(t, err, &appErr)
 	assert.Equal(t, 409, appErr.Code)
+	repo.AssertNotCalled(t, "FindByEmail", mock.Anything, mock.Anything)
+}
+
+func TestRegisterUsecase_DatabaseFailureIs500(t *testing.T) {
+	repo := new(usermocks.Repository)
+	repo.On("Create", mock.Anything, mock.Anything).Return(domain.User{}, errors.New("connection refused"))
+
+	uc := register.NewUsecase(repo)
+	_, err := uc.Register(context.Background(), register.RegisterRequest{
+		Name:     "User",
+		Email:    "new@example.com",
+		Password: "password123",
+	})
+
+	var appErr *apperrors.AppError
+	require.ErrorAs(t, err, &appErr)
+	assert.Equal(t, 500, appErr.Code)
 }

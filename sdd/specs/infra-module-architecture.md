@@ -178,6 +178,8 @@ type AppError struct {
 | usecase | Apply business rules; pass rule values to the repository (e.g. `Status: active`, `domain.ActiveOrderStatuses`); load → change → validate → save; map errors with `errors.Is`/`errors.As` to `apperrors` | Build SQL |
 | handler | Bind and parse input; call the usecase; `apperrors.HandleError` | Business rules |
 
+The `product` and `user` modules follow this pattern.
+
 Dependencies that do not exist yet are injected as explicit stubs in `setup.go` (e.g. `NoOrders`, used until the order tables arrived), not detected at runtime by the repository.
 
 ### Transactions
@@ -197,7 +199,6 @@ Dependencies that do not exist yet are injected as explicit stubs in `setup.go` 
 Amounts that are summed or multiplied use `pkg/money.Money` (integer cents, exact). It scans `NUMERIC`
 without `float64` and marshals to JSON as a decimal number.
 
-> The `product` module follows this pattern. The `user` module still returns `apperrors` from its repository and will be migrated separately.
 
 ### Handling in handlers
 

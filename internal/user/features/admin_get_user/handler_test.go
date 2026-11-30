@@ -1,6 +1,7 @@
 package admingetuser_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -15,8 +16,8 @@ import (
 
 type mockUsecase struct{ mock.Mock }
 
-func (m *mockUsecase) GetUser(id int) (admingetuser.AdminUserResponse, error) {
-	args := m.Called(id)
+func (m *mockUsecase) GetUser(ctx context.Context, id int) (admingetuser.AdminUserResponse, error) {
+	args := m.Called(ctx, id)
 	return args.Get(0).(admingetuser.AdminUserResponse), args.Error(1)
 }
 
@@ -40,7 +41,7 @@ func TestGetUserHandler_InvalidID(t *testing.T) {
 
 func TestGetUserHandler_NotFound(t *testing.T) {
 	uc := new(mockUsecase)
-	uc.On("GetUser", 999).Return(admingetuser.AdminUserResponse{}, apperrors.NewNotFound("user not found"))
+	uc.On("GetUser", mock.Anything, 999).Return(admingetuser.AdminUserResponse{}, apperrors.NewNotFound("user not found"))
 	r := newRouter(admingetuser.NewHandler(uc))
 
 	w := httptest.NewRecorder()
@@ -52,7 +53,7 @@ func TestGetUserHandler_NotFound(t *testing.T) {
 
 func TestGetUserHandler_Success(t *testing.T) {
 	uc := new(mockUsecase)
-	uc.On("GetUser", 5).Return(admingetuser.AdminUserResponse{
+	uc.On("GetUser", mock.Anything, 5).Return(admingetuser.AdminUserResponse{
 		ID: 5, Name: "Bob", Email: "bob@example.com", Role: "client", Status: "active",
 	}, nil)
 	r := newRouter(admingetuser.NewHandler(uc))

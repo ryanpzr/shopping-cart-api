@@ -41,7 +41,7 @@ func (h *handler) Register(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.usecase.Register(req)
+	resp, err := h.usecase.Register(c.Request.Context(), req)
 	if err != nil {
 		apperrors.HandleError(c, err)
 		return
