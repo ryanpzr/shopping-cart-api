@@ -2,9 +2,12 @@ package login
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"github.com/ryanpzr/shopping-cart-api/internal/user/domain"
 	usershared "github.com/ryanpzr/shopping-cart-api/internal/user/shared"
+	"github.com/ryanpzr/shopping-cart-api/internal/user/usecaseerr"
 	"github.com/ryanpzr/shopping-cart-api/pkg/apperrors"
 	jwtutil "github.com/ryanpzr/shopping-cart-api/pkg/jwt"
 	"github.com/ryanpzr/shopping-cart-api/pkg/outbox"
@@ -25,9 +28,12 @@ func NewUsecase(repo usershared.Repository, events outbox.Writer) Usecase {
 // login fails: an action without its audit event is not allowed. The event is
 // a single INSERT, so it is atomic on its own.
 func (u *usecase) Login(ctx context.Context, req LoginRequest) (LoginResponse, error) {
-	user, err := u.repo.FindByEmail(req.Email)
-	if err != nil {
+	user, err := u.repo.FindByEmail(ctx, req.Email)
+	if errors.Is(err, domain.ErrUserNotFound) {
 		return LoginResponse{}, apperrors.NewUnauthorized("invalid credentials")
+	}
+	if err != nil {
+		return LoginResponse{}, usecaseerr.Map(err)
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {

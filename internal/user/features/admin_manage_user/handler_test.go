@@ -2,6 +2,7 @@ package adminmanageuser_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -17,16 +18,16 @@ import (
 
 type mockUsecase struct{ mock.Mock }
 
-func (m *mockUsecase) BanUser(id int) (adminmanageuser.ManageUserResponse, error) {
-	args := m.Called(id)
+func (m *mockUsecase) BanUser(ctx context.Context, id int) (adminmanageuser.ManageUserResponse, error) {
+	args := m.Called(ctx, id)
 	return args.Get(0).(adminmanageuser.ManageUserResponse), args.Error(1)
 }
-func (m *mockUsecase) TimeoutUser(id, hours int) (adminmanageuser.ManageUserResponse, error) {
-	args := m.Called(id, hours)
+func (m *mockUsecase) TimeoutUser(ctx context.Context, id, hours int) (adminmanageuser.ManageUserResponse, error) {
+	args := m.Called(ctx, id, hours)
 	return args.Get(0).(adminmanageuser.ManageUserResponse), args.Error(1)
 }
-func (m *mockUsecase) UnbanUser(id int) (adminmanageuser.ManageUserResponse, error) {
-	args := m.Called(id)
+func (m *mockUsecase) UnbanUser(ctx context.Context, id int) (adminmanageuser.ManageUserResponse, error) {
+	args := m.Called(ctx, id)
 	return args.Get(0).(adminmanageuser.ManageUserResponse), args.Error(1)
 }
 
@@ -57,7 +58,7 @@ func TestBanHandler_InvalidID(t *testing.T) {
 
 func TestBanHandler_TargetIsAdmin(t *testing.T) {
 	uc := new(mockUsecase)
-	uc.On("BanUser", 1).Return(adminmanageuser.ManageUserResponse{}, apperrors.NewForbidden("cannot manage an admin user"))
+	uc.On("BanUser", mock.Anything, 1).Return(adminmanageuser.ManageUserResponse{}, apperrors.NewForbidden("cannot manage an admin user"))
 	r := newRouter(adminmanageuser.NewHandler(uc))
 	w := patchJSON(r, "/admin/users/1/ban", nil)
 	assert.Equal(t, http.StatusForbidden, w.Code)
@@ -65,7 +66,7 @@ func TestBanHandler_TargetIsAdmin(t *testing.T) {
 
 func TestBanHandler_Success(t *testing.T) {
 	uc := new(mockUsecase)
-	uc.On("BanUser", 2).Return(adminmanageuser.ManageUserResponse{ID: 2, Status: "banned"}, nil)
+	uc.On("BanUser", mock.Anything, 2).Return(adminmanageuser.ManageUserResponse{ID: 2, Status: "banned"}, nil)
 	r := newRouter(adminmanageuser.NewHandler(uc))
 	w := patchJSON(r, "/admin/users/2/ban", nil)
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -88,7 +89,7 @@ func TestTimeoutHandler_NegativeDuration(t *testing.T) {
 
 func TestTimeoutHandler_Success(t *testing.T) {
 	uc := new(mockUsecase)
-	uc.On("TimeoutUser", 2, 3).Return(adminmanageuser.ManageUserResponse{ID: 2, Status: "timeout"}, nil)
+	uc.On("TimeoutUser", mock.Anything, 2, 3).Return(adminmanageuser.ManageUserResponse{ID: 2, Status: "timeout"}, nil)
 	r := newRouter(adminmanageuser.NewHandler(uc))
 	w := patchJSON(r, "/admin/users/2/timeout", map[string]int{"duration_hours": 3})
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -97,7 +98,7 @@ func TestTimeoutHandler_Success(t *testing.T) {
 
 func TestUnbanHandler_Success(t *testing.T) {
 	uc := new(mockUsecase)
-	uc.On("UnbanUser", 2).Return(adminmanageuser.ManageUserResponse{ID: 2, Status: "active"}, nil)
+	uc.On("UnbanUser", mock.Anything, 2).Return(adminmanageuser.ManageUserResponse{ID: 2, Status: "active"}, nil)
 	r := newRouter(adminmanageuser.NewHandler(uc))
 	w := patchJSON(r, "/admin/users/2/unban", nil)
 	assert.Equal(t, http.StatusOK, w.Code)

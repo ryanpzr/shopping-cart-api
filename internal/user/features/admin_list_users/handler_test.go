@@ -1,6 +1,7 @@
 package adminlistusers_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -16,8 +17,8 @@ import (
 
 type mockUsecase struct{ mock.Mock }
 
-func (m *mockUsecase) ListUsers(page, limit int) (adminlistusers.PaginatedResponse, error) {
-	args := m.Called(page, limit)
+func (m *mockUsecase) ListUsers(ctx context.Context, page, limit int) (adminlistusers.PaginatedResponse, error) {
+	args := m.Called(ctx, page, limit)
 	return args.Get(0).(adminlistusers.PaginatedResponse), args.Error(1)
 }
 
@@ -30,7 +31,7 @@ func newRouter(h adminlistusers.Handler) *gin.Engine {
 
 func TestListUsersHandler_Defaults(t *testing.T) {
 	uc := new(mockUsecase)
-	uc.On("ListUsers", 1, 20).Return(adminlistusers.PaginatedResponse{
+	uc.On("ListUsers", mock.Anything, 1, 20).Return(adminlistusers.PaginatedResponse{
 		Data: []adminlistusers.UserSummary{}, Total: 0, Page: 1, Limit: 20, TotalPages: 0,
 	}, nil)
 
@@ -45,7 +46,7 @@ func TestListUsersHandler_Defaults(t *testing.T) {
 
 func TestListUsersHandler_CustomPagination(t *testing.T) {
 	uc := new(mockUsecase)
-	uc.On("ListUsers", 2, 5).Return(adminlistusers.PaginatedResponse{
+	uc.On("ListUsers", mock.Anything, 2, 5).Return(adminlistusers.PaginatedResponse{
 		Data: []adminlistusers.UserSummary{}, Total: 50, Page: 2, Limit: 5, TotalPages: 10,
 	}, nil)
 
@@ -65,7 +66,7 @@ func TestListUsersHandler_CustomPagination(t *testing.T) {
 
 func TestListUsersHandler_LimitCappedAt100(t *testing.T) {
 	uc := new(mockUsecase)
-	uc.On("ListUsers", 1, 100).Return(adminlistusers.PaginatedResponse{
+	uc.On("ListUsers", mock.Anything, 1, 100).Return(adminlistusers.PaginatedResponse{
 		Data: []adminlistusers.UserSummary{},
 	}, nil)
 

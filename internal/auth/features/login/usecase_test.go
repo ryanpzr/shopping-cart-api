@@ -13,38 +13,11 @@ import (
 
 	"github.com/ryanpzr/shopping-cart-api/internal/auth/features/login"
 	"github.com/ryanpzr/shopping-cart-api/internal/user/domain"
+	usermocks "github.com/ryanpzr/shopping-cart-api/internal/user/shared/mocks"
 	"github.com/ryanpzr/shopping-cart-api/pkg/apperrors"
 	"github.com/ryanpzr/shopping-cart-api/pkg/outbox"
 	outboxmocks "github.com/ryanpzr/shopping-cart-api/pkg/outbox/mocks"
 )
-
-type mockUserRepo struct {
-	mock.Mock
-}
-
-func (m *mockUserRepo) FindByEmail(email string) (*domain.User, error) {
-	args := m.Called(email)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).(*domain.User), args.Error(1)
-}
-
-func (m *mockUserRepo) Create(user domain.User) (domain.User, error) {
-	args := m.Called(user)
-	return args.Get(0).(domain.User), args.Error(1)
-}
-
-func (m *mockUserRepo) FindByID(id int) (*domain.User, error) { return nil, nil }
-func (m *mockUserRepo) FindAll(limit, offset int) ([]domain.User, int, error) {
-	return nil, 0, nil
-}
-func (m *mockUserRepo) UpdateProfile(id int, name, email string) (domain.User, error) {
-	return domain.User{}, nil
-}
-func (m *mockUserRepo) UpdateStatus(id int, status string, t *time.Time) (domain.User, error) {
-	return domain.User{}, nil
-}
 
 func hashedPassword(t *testing.T, pwd string) string {
 	t.Helper()
@@ -56,8 +29,8 @@ func hashedPassword(t *testing.T, pwd string) string {
 func TestLoginUsecase_Success(t *testing.T) {
 	t.Setenv("JWT_SECRET", "test-secret")
 
-	repo, events := new(mockUserRepo), new(outboxmocks.Writer)
-	repo.On("FindByEmail", "user@example.com").Return(&domain.User{
+	repo, events := new(usermocks.Repository), new(outboxmocks.Writer)
+	repo.On("FindByEmail", mock.Anything, "user@example.com").Return(&domain.User{
 		ID:           1,
 		Name:         "User",
 		Email:        "user@example.com",
@@ -77,8 +50,8 @@ func TestLoginUsecase_Success(t *testing.T) {
 }
 
 func TestLoginUsecase_EmailNotFound(t *testing.T) {
-	repo, events := new(mockUserRepo), new(outboxmocks.Writer)
-	repo.On("FindByEmail", "noone@example.com").Return(nil, apperrors.NewNotFound("not found"))
+	repo, events := new(usermocks.Repository), new(outboxmocks.Writer)
+	repo.On("FindByEmail", mock.Anything, "noone@example.com").Return(nil, domain.ErrUserNotFound)
 
 	uc := login.NewUsecase(repo, events)
 	_, err := uc.Login(context.Background(), login.LoginRequest{Email: "noone@example.com", Password: "password123"})
@@ -91,8 +64,8 @@ func TestLoginUsecase_EmailNotFound(t *testing.T) {
 }
 
 func TestLoginUsecase_WrongPassword(t *testing.T) {
-	repo, events := new(mockUserRepo), new(outboxmocks.Writer)
-	repo.On("FindByEmail", "user@example.com").Return(&domain.User{
+	repo, events := new(usermocks.Repository), new(outboxmocks.Writer)
+	repo.On("FindByEmail", mock.Anything, "user@example.com").Return(&domain.User{
 		PasswordHash: hashedPassword(t, "correct"),
 		Status:       "active",
 	}, nil)
@@ -108,8 +81,8 @@ func TestLoginUsecase_WrongPassword(t *testing.T) {
 }
 
 func TestLoginUsecase_BannedUser(t *testing.T) {
-	repo, events := new(mockUserRepo), new(outboxmocks.Writer)
-	repo.On("FindByEmail", "banned@example.com").Return(&domain.User{
+	repo, events := new(usermocks.Repository), new(outboxmocks.Writer)
+	repo.On("FindByEmail", mock.Anything, "banned@example.com").Return(&domain.User{
 		PasswordHash: hashedPassword(t, "password123"),
 		Status:       "banned",
 	}, nil)
@@ -126,8 +99,8 @@ func TestLoginUsecase_BannedUser(t *testing.T) {
 
 func TestLoginUsecase_ActiveTimeout(t *testing.T) {
 	future := time.Now().Add(1 * time.Hour)
-	repo, events := new(mockUserRepo), new(outboxmocks.Writer)
-	repo.On("FindByEmail", "timeout@example.com").Return(&domain.User{
+	repo, events := new(usermocks.Repository), new(outboxmocks.Writer)
+	repo.On("FindByEmail", mock.Anything, "timeout@example.com").Return(&domain.User{
 		PasswordHash: hashedPassword(t, "password123"),
 		Status:       "timeout",
 		TimeoutUntil: &future,
@@ -146,8 +119,8 @@ func TestLoginUsecase_ActiveTimeout(t *testing.T) {
 func TestLoginUsecase_ExpiredTimeout(t *testing.T) {
 	t.Setenv("JWT_SECRET", "test-secret")
 	past := time.Now().Add(-1 * time.Hour)
-	repo, events := new(mockUserRepo), new(outboxmocks.Writer)
-	repo.On("FindByEmail", "expired@example.com").Return(&domain.User{
+	repo, events := new(usermocks.Repository), new(outboxmocks.Writer)
+	repo.On("FindByEmail", mock.Anything, "expired@example.com").Return(&domain.User{
 		ID:           2,
 		Email:        "expired@example.com",
 		PasswordHash: hashedPassword(t, "password123"),
@@ -167,8 +140,8 @@ func TestLoginUsecase_ExpiredTimeout(t *testing.T) {
 func TestLoginUsecase_FailingToWriteTheEventFailsTheLogin(t *testing.T) {
 	// An action without its audit event is not allowed: no token is handed out.
 	t.Setenv("JWT_SECRET", "test-secret")
-	repo, events := new(mockUserRepo), new(outboxmocks.Writer)
-	repo.On("FindByEmail", "user@example.com").Return(&domain.User{
+	repo, events := new(usermocks.Repository), new(outboxmocks.Writer)
+	repo.On("FindByEmail", mock.Anything, "user@example.com").Return(&domain.User{
 		ID: 1, Email: "user@example.com", PasswordHash: hashedPassword(t, "password123"), Role: "client", Status: "active",
 	}, nil)
 	events.On("Insert", mock.Anything, mock.Anything).Return(errors.New("outbox: insert event: connection reset"))
@@ -180,4 +153,18 @@ func TestLoginUsecase_FailingToWriteTheEventFailsTheLogin(t *testing.T) {
 	require.ErrorAs(t, err, &appErr)
 	assert.Equal(t, 500, appErr.Code)
 	assert.Empty(t, resp.Token)
+}
+
+func TestLoginUsecase_DatabaseFailureIs500NotUnauthorized(t *testing.T) {
+	// A broken database must not look like "wrong credentials".
+	repo, events := new(usermocks.Repository), new(outboxmocks.Writer)
+	repo.On("FindByEmail", mock.Anything, "user@example.com").Return(nil, errors.New("connection refused"))
+
+	_, err := login.NewUsecase(repo, events).Login(context.Background(),
+		login.LoginRequest{Email: "user@example.com", Password: "password123"})
+
+	var appErr *apperrors.AppError
+	require.ErrorAs(t, err, &appErr)
+	assert.Equal(t, 500, appErr.Code)
+	events.AssertNotCalled(t, "Insert", mock.Anything, mock.Anything)
 }

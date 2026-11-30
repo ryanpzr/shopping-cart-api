@@ -34,7 +34,7 @@ func (h *handler) ListUsers(c *gin.Context) {
 		limit = 100
 	}
 
-	resp, err := h.usecase.ListUsers(page, limit)
+	resp, err := h.usecase.ListUsers(c.Request.Context(), page, limit)
 	if err != nil {
 		apperrors.HandleError(c, err)
 		return

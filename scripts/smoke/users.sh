@@ -9,6 +9,15 @@ req POST /auth/register "" "{\"name\":\"Alice\",\"email\":\"alice@example.com\",
 check "register" 201 "$CODE"; check "  role defaults to client" client "$(field role)"; ALICE=$(field token); ALICE_ID=$(field id)
 check "  password hash not returned" "" "$(printf '%s' "$BODY" | grep -o password)"
 req POST /auth/register "" "{\"name\":\"Alice 2\",\"email\":\"alice@example.com\",\"password\":\"$PW\"}"; check "register duplicate email" 409 "$CODE"
+# The unique constraint decides: the same email registered 6 times at once yields one 201 and five 409.
+for i in 1 2 3 4 5 6; do
+  curl -s --max-time 30 -o /dev/null -w '%{http_code}\n' -X POST -H "$J" \
+    -d "{\"name\":\"Racer\",\"email\":\"racer@example.com\",\"password\":\"$PW\"}" "$API/auth/register" > "$TMP/race$i" &
+done
+wait
+check "concurrent registration of one email: one 201" 1 "$(cat "$TMP"/race[1-6] | grep -c '^201$')"
+check "  and the others 409" 5 "$(cat "$TMP"/race[1-6] | grep -c '^409$')"
+check "  one user row" 1 "$(sql "SELECT count(*) FROM users WHERE email = 'racer@example.com'")"
 req POST /auth/register "" "{\"name\":\"X\",\"email\":\"not-an-email\",\"password\":\"$PW\"}";        check "register invalid email" 400 "$CODE"
 req POST /auth/register "" '{"name":"X","email":"x@example.com","password":"1"}';                      check "register short password" 400 "$CODE"
 req POST /auth/register "" '{"email":"y@example.com","password":"Sm0ke-test-pass!"}';                  check "register without name" 400 "$CODE"
@@ -55,7 +64,7 @@ check "  role unchanged in database" client "$(sql "SELECT role FROM users WHERE
 
 echo "== admin"
 req GET /admin/users "$ALICE";              check "client calls admin route" 403 "$CODE"
-req GET "/admin/users?page=1&limit=2" "$ADMIN"; check "list users" 200 "$CODE"; check "  total" 4 "$(field total)"; check "  limit" 2 "$(field limit)"; check "  total_pages" 2 "$(field total_pages)"
+req GET "/admin/users?page=1&limit=2" "$ADMIN"; check "list users" 200 "$CODE"; check "  total" 5 "$(field total)"; check "  limit" 2 "$(field limit)"; check "  total_pages" 3 "$(field total_pages)"
 check "  no password hash in list" "" "$(printf '%s' "$BODY" | grep -o password)"
 req GET "/admin/users?limit=1000" "$ADMIN"; check "  limit capped" 100 "$(field limit)"
 req GET "/admin/users/$BOB_ID" "$ADMIN";    check "get user" 200 "$CODE"

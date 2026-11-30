@@ -97,8 +97,6 @@ Code shared by the features of a module lives in `internal/<module>/shared/` (re
 | **Usecase** | Business rules, authorization checks, decides which `apperrors` error the client gets, opens transactions through a unit of work | HTTP types, SQL |
 | **Repository** | Talks to the database and returns data or plain errors | Business rules, `apperrors`: it never decides what the client sees |
 
-The `user` module predates this rule and still returns `apperrors` from its repository; it is being migrated (#14).
-
 Multi-step changes (checkout, cancellation, product delete) run in **one transaction** with the rows they touch locked (`SELECT … FOR UPDATE`, products always in id order to avoid deadlocks), so concurrent requests cannot oversell stock. Money is handled as integer cents (`pkg/money`) so sums are exact.
 
 ### Activity log: transactional outbox + CDC

@@ -2,6 +2,7 @@ package updateme_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -17,8 +18,8 @@ import (
 
 type mockUsecase struct{ mock.Mock }
 
-func (m *mockUsecase) UpdateMe(userID int, req updateme.UpdateMeRequest) (updateme.UpdateMeResponse, error) {
-	args := m.Called(userID, req)
+func (m *mockUsecase) UpdateMe(ctx context.Context, userID int, req updateme.UpdateMeRequest) (updateme.UpdateMeResponse, error) {
+	args := m.Called(ctx, userID, req)
 	return args.Get(0).(updateme.UpdateMeResponse), args.Error(1)
 }
 
@@ -59,7 +60,7 @@ func TestUpdateMeHandler_EmptyBody(t *testing.T) {
 
 func TestUpdateMeHandler_Success(t *testing.T) {
 	uc := new(mockUsecase)
-	uc.On("UpdateMe", 1, updateme.UpdateMeRequest{Name: "NewName"}).Return(updateme.UpdateMeResponse{
+	uc.On("UpdateMe", mock.Anything, 1, updateme.UpdateMeRequest{Name: "NewName"}).Return(updateme.UpdateMeResponse{
 		ID: 1, Name: "NewName", Email: "alice@example.com",
 	}, nil)
 
@@ -71,7 +72,7 @@ func TestUpdateMeHandler_Success(t *testing.T) {
 
 func TestUpdateMeHandler_EmailConflict(t *testing.T) {
 	uc := new(mockUsecase)
-	uc.On("UpdateMe", 1, updateme.UpdateMeRequest{Email: "taken@example.com"}).
+	uc.On("UpdateMe", mock.Anything, 1, updateme.UpdateMeRequest{Email: "taken@example.com"}).
 		Return(updateme.UpdateMeResponse{}, apperrors.NewConflict("email already in use"))
 
 	r := newRouter(updateme.NewHandler(uc), 1)
