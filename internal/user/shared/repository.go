@@ -20,6 +20,10 @@ type DBTX = database.DBTX
 // PostgreSQL error code for unique_violation.
 const pgUniqueViolation = "23505"
 
+// emailConstraint is the name PostgreSQL gives the UNIQUE constraint of users.email
+// (db/migrations/001_create_users.sql).
+const emailConstraint = "users_email_key"
+
 // Repository only talks to the database. It returns domain.ErrUserNotFound when
 // no user matches, domain.ErrEmailTaken when the email is already used, and wraps
 // every other error with context; mapping errors to application responses is
@@ -51,7 +55,7 @@ func fromWrite(op string, err error) error {
 		return domain.ErrUserNotFound
 	}
 	var pqErr *pq.Error
-	if errors.As(err, &pqErr) && pqErr.Code == pgUniqueViolation {
+	if errors.As(err, &pqErr) && pqErr.Code == pgUniqueViolation && pqErr.Constraint == emailConstraint {
 		return domain.ErrEmailTaken
 	}
 	return wrap(op, err)
