@@ -87,9 +87,25 @@ func TestCreateHandler_UsecaseError(t *testing.T) {
 
 func TestCreateHandler_MoreThanTwoDecimalsIs400(t *testing.T) {
 	uc := new(mockUsecase)
-	for _, price := range []string{"30.999", "0.001", "9.5e-1"} {
+	for _, price := range []string{"30.999", "0.001"} {
 		w := post(uc, `{"title":"Lamp","price":`+price+`,"quantity":2}`)
 		assert.Equal(t, http.StatusBadRequest, w.Code, price)
 	}
+	uc.AssertNotCalled(t, "Create", mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestCreateHandler_ExponentNotationIs400(t *testing.T) {
+	// 9.5e-1 is 0.95, but only plain decimals are accepted, so the rule stays easy to state.
+	uc := new(mockUsecase)
+	w := post(uc, `{"title":"Lamp","price":9.5e-1,"quantity":2}`)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	uc.AssertNotCalled(t, "Create", mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestCreateHandler_HugePriceIs400(t *testing.T) {
+	// 184467440737095517 x 100 wraps int64 to 84 cents: it must not become a 0.84 product.
+	uc := new(mockUsecase)
+	w := post(uc, `{"title":"Lamp","price":184467440737095517,"quantity":2}`)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 	uc.AssertNotCalled(t, "Create", mock.Anything, mock.Anything, mock.Anything)
 }

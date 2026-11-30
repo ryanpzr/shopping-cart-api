@@ -29,6 +29,7 @@ req POST /products "$A" '{"title":"X","price":10,"quantity":1,"discount_percenta
 req POST /products "$A" '{"title":"X","price":10,"quantity":1,"category":"books"}';      check "create with unknown category (case matters)" 400 "$CODE"
 req POST /products "$A" '{"title":"X","price":1000000.01,"quantity":1}';                  check "create with price above 1,000,000" 400 "$CODE"
 req POST /products "$A" '{"title":"X","price":10.999,"quantity":1}';                        check "create with 3 decimal places" 400 "$CODE"
+req POST /products "$A" '{"title":"X","price":184467440737095517,"quantity":1}'; check "create with a price that wraps int64 cents" 400 "$CODE"
 req POST /products "$A" '{"title":"X","price":0.001,"quantity":1}';                         check "create with price 0.001 (not representable)" 400 "$CODE"
 req POST /products "$A" '{"title":"Cents","price":0.10,"quantity":1}';                       check "create with price 0.10" 201 "$CODE"; check "  price kept exactly" 0.10 "$(field price)"; CENTS=$(field id)
 req DELETE "/products/$CENTS" "$A" >/dev/null

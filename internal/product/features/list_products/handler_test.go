@@ -63,3 +63,12 @@ func TestListHandler_InvalidQueryType(t *testing.T) {
 		uc.AssertNotCalled(t, "List", mock.Anything, mock.Anything)
 	}
 }
+
+func TestListHandler_SignsAndOverflowInPriceAreRejected(t *testing.T) {
+	for _, url := range []string{"/products?min_price=--5", "/products?max_price=5.-1", "/products?min_price=184467440737095517"} {
+		uc := new(mockUsecase)
+		w := list(uc, url)
+		assert.Equal(t, http.StatusBadRequest, w.Code, url)
+		uc.AssertNotCalled(t, "List", mock.Anything, mock.Anything)
+	}
+}

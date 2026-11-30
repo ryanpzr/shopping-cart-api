@@ -12,14 +12,21 @@ import (
 
 func TestParse(t *testing.T) {
 	tests := map[string]int64{
-		"89.90": 8990, "89.9": 8990, "89": 8900, "0.01": 1, ".5": 50, "-1.25": -125, " 10.00 ": 1000,
+		"89.90": 8990, "89.9": 8990, "89": 8900, "0.01": 1, ".5": 50, "-1.25": -125, " 10.00 ": 1000, "+5": 500, "10.": 1000,
+		"92233720368547757.99": 9223372036854775799, // the largest amount that fits
 	}
 	for in, want := range tests {
 		got, err := money.Parse(in)
 		require.NoError(t, err, in)
 		assert.Equal(t, want, got.Cents(), in)
 	}
-	for _, bad := range []string{"1.234", "abc", "1.x"} {
+	for _, bad := range []string{
+		"1.234", "abc", "1.x",
+		"", "-", ".", "+", // nothing to read
+		"--5", "+-5", "5.-1", "5.+1", "1 0", // only one sign, only digits
+		"1e2", "9.5e-1", // no exponent notation
+		"184467440737095517", "92233720368547758", // would overflow int64 cents
+	} {
 		_, err := money.Parse(bad)
 		assert.Error(t, err, bad)
 	}
