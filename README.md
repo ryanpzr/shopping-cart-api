@@ -1,8 +1,9 @@
 # Shopping Cart API
 
 [![CI](https://github.com/ryanpzr/shopping-cart-api/actions/workflows/ci.yml/badge.svg)](https://github.com/ryanpzr/shopping-cart-api/actions/workflows/ci.yml)
+[![Smoke](https://github.com/ryanpzr/shopping-cart-api/actions/workflows/smoke.yml/badge.svg)](https://github.com/ryanpzr/shopping-cart-api/actions/workflows/smoke.yml)
 
-REST API for a shopping cart system built with Go and Gin. Handles authentication, user management, product management, cart, and orders.
+REST API for a marketplace-style shopping cart, built with Go and Gin on PostgreSQL. It covers authentication, users, products, cart and checkout, orders, and an admin audit trail built on a transactional outbox with Debezium, Kafka and MongoDB.
 
 ## Tech Stack
 
@@ -66,9 +67,59 @@ pkg/
   outbox/        # Transactional outbox writer for audit events (+ purge of old rows)
   money/         # Money as integer cents (exact sums, NUMERIC and JSON support)
 sdd/specs/       # Business rules and module specifications
+scripts/smoke/   # End-to-end smoke tests (run against the compose stack)
 db/migrations/   # SQL migration files
 deploy/debezium/ # Debezium connector config for the outbox table
 ```
+
+## Architecture
+
+### Vertical slices
+
+Each module groups its code by **feature**, not by technical layer. A feature owns everything one endpoint needs, so a change touches one folder:
+
+```
+internal/<module>/features/<feature>/
+  handler.go    # HTTP: bind and validate input, call the usecase, write the response
+  usecase.go    # Business rules and the choice of the error returned to the client
+  ports.go      # Interfaces the usecase depends on (what it needs, not how it is done)
+  dtos.go       # Request and response types
+  *_test.go     # Unit tests with mocked ports
+```
+
+Code shared by the features of a module lives in `internal/<module>/shared/` (repository, unit of work) and in `internal/<module>/domain/` (entities and rules that do not depend on HTTP or SQL). `internal/app/setup` wires repository → usecase → handler for every module.
+
+### Layer responsibilities
+
+| Layer | Does | Does not |
+|---|---|---|
+| **Handler** | Parses and validates the request, calls the usecase, maps the result to HTTP via `apperrors.HandleError` | Business rules, SQL |
+| **Usecase** | Business rules, authorization checks, decides which `apperrors` error the client gets, opens transactions through a unit of work | HTTP types, SQL |
+| **Repository** | Talks to the database and returns data or plain errors | Business rules, `apperrors`: it never decides what the client sees |
+
+The `user` module predates this rule and still returns `apperrors` from its repository; it is being migrated (#14).
+
+Multi-step changes (checkout, cancellation, product delete) run in **one transaction** with the rows they touch locked (`SELECT … FOR UPDATE`, products always in id order to avoid deadlocks), so concurrent requests cannot oversell stock. Money is handled as integer cents (`pkg/money`) so sums are exact.
+
+### Activity log: transactional outbox + CDC
+
+Audited actions (login, product changes, checkout, order cancellation) write their event to an `outbox_events` table **in the same transaction** as the change, so the event exists if and only if the action was committed. The request path never talks to Kafka or MongoDB: Debezium reads the Postgres WAL and the rest is asynchronous.
+
+```mermaid
+flowchart LR
+  API["API (Go)<br/>one Postgres transaction:<br/>business change + outbox row"] -->|WAL| DBZ["Debezium<br/>(Kafka Connect)"]
+  DBZ --> K[("Kafka<br/>activity-log.events")]
+  K --> C["activity-consumer (Go)<br/>idempotent upsert"]
+  C -. malformed .-> DLQ[("activity-log.events.dlq")]
+  C --> M[("MongoDB<br/>activity_logs")]
+  M --> R["GET /admin/users/:id/activity"]
+```
+
+Delivery is at-least-once and the consumer is idempotent (unique `event_id`). Kafka or MongoDB being down never fails a user action; the history catches up when they return. The full decision record is in [06-activity-log.md](sdd/specs/modules/06-activity-log.md).
+
+### Specs first
+
+`sdd/specs/` holds the business rules (`business-rules.md`) and one spec per module, with the decisions and the implementation checklist. The code follows the specs, and [`openapi.yaml`](openapi.yaml) documents every endpoint: paste it into [Swagger Editor](https://editor.swagger.io) or run `npx @redocly/cli@2.84.0 build-docs openapi.yaml`, which writes `redoc-static.html`.
 
 ## Getting Started
 
@@ -85,7 +136,7 @@ cp .env.example .env
 # then set JWT_SECRET, e.g. with: openssl rand -base64 48
 ```
 
-`JWT_SECRET` is **required** — the API refuses to start without it, and `docker-compose` fails with an explicit message if it is missing.
+`JWT_SECRET` is **required** — the API refuses to start without it, and `docker compose` fails with an explicit message if it is missing.
 
 The database connection is configured in `docker-compose.yml`. For local development, the defaults work out of the box — no changes needed.
 
@@ -93,32 +144,26 @@ The database connection is configured in `docker-compose.yml`. For local develop
 
 ```bash
 # First run (creates database schema automatically)
-docker-compose down -v && docker-compose up --build
+docker compose down -v && docker compose up --build
 
 # Subsequent runs
-docker-compose up --build
+docker compose up --build
 ```
 
-> Migrations in `db/migrations/` run automatically, in file order, on the first startup of the database (via `docker-entrypoint-initdb.d`). The backend waits for the database healthcheck before starting. To re-run migrations, reset the volume with `docker-compose down -v`.
-> **Upgrading an existing database volume:** migration `005_create_outbox_events.sql` only runs on an empty volume. Without it, login, product writes, checkout and cancellation answer `500` (the audit event cannot be written). Reset with `docker-compose down -v`, or apply the file by hand: `docker exec -i database_sc psql -U root -d shopping_cart < db/migrations/005_create_outbox_events.sql`.
+> Migrations in `db/migrations/` run automatically, in file order, on the first startup of the database (via `docker-entrypoint-initdb.d`). The backend waits for the database healthcheck before starting. To re-run migrations, reset the volume with `docker compose down -v`.
+> **Upgrading an existing database volume:** migration `005_create_outbox_events.sql` only runs on an empty volume. Without it, login, product writes, checkout and cancellation answer `500` (the audit event cannot be written). Reset with `docker compose down -v`, or apply the file by hand: `docker exec -i database_sc psql -U root -d shopping_cart < db/migrations/005_create_outbox_events.sql`.
 
 The API will be available at `http://localhost:8080`.
 
 ### Activity log pipeline
 
-The audit trail uses a transactional outbox: every audited action writes its event to `outbox_events` **in the same transaction** as the business change, so the event exists if and only if the action was committed. Nothing on the request path talks to Kafka.
-
-```
-API (Postgres tx: change + outbox row) ──WAL──▶ Debezium ──▶ Kafka ──▶ activity-consumer ──▶ MongoDB ──▶ GET /admin/users/:id/activity
-```
-
-The pipeline is an optional compose profile, so the default `docker-compose up` stays light (Postgres + API):
+The audit trail (outbox, Debezium, Kafka, MongoDB; see [Architecture](#activity-log-transactional-outbox--cdc)) is an optional compose profile, so the default `docker compose up` stays light (Postgres + API):
 
 ```bash
-docker-compose --profile activity-log up --build
+docker compose --profile activity-log up --build
 ```
 
-It adds Kafka (KRaft), Kafka Connect with Debezium, MongoDB, the topic and connector setup jobs, and the consumer (`cmd/activity-consumer`). Delivery is at-least-once and the consumer is idempotent (unique `event_id`); malformed messages go to the `activity-log.events.dlq` topic. Details and the failure modes are in [06-activity-log.md](sdd/specs/modules/06-activity-log.md).
+It adds Kafka (KRaft), Kafka Connect with Debezium, MongoDB, the topic and connector setup jobs, and the consumer (`cmd/activity-consumer`). Malformed messages go to the `activity-log.events.dlq` topic. Details and the failure modes are in [06-activity-log.md](sdd/specs/modules/06-activity-log.md).
 
 ## API Reference
 
@@ -520,15 +565,37 @@ PATCH /api/v1/admin/orders/55/status  { "status": "paid" }  →  200
 
 ---
 
-## Running Tests
+## Testing
+
+### Unit tests
 
 ```bash
 go test ./...
 ```
 
-Tests use `testify` with mocked dependencies — no database connection required.
+Unit tests use `testify` with mocked dependencies, so no database is needed. Usecases are tested for every rule and error path, including rollback when a step of a transaction fails.
 
-Every push and pull request runs the [CI workflow](.github/workflows/ci.yml): `gofmt`, `go vet`, build, race-enabled tests, `golangci-lint`, and a job that applies all migrations to a real PostgreSQL 16 instance.
+### Smoke tests (end to end)
+
+The smoke tests in [`scripts/smoke/`](scripts/smoke) call the real API running in Docker, with real PostgreSQL locks and transactions. They need Docker, `curl` and `openssl`, and run from the repository root (the users smoke reads `JWT_SECRET` from `.env`):
+
+```bash
+docker compose up --build -d
+sh scripts/smoke/run-all.sh core        # auth, users, products, cart, orders (the default)
+```
+
+The activity log smoke covers the whole pipeline (outbox, Debezium, Kafka, MongoDB): every event type, Kafka and MongoDB outages, replay of the topic without duplicates, and the dead-letter topic. It needs a brand new stack with the profile:
+
+```bash
+docker compose down -v
+docker compose --profile activity-log up --build -d
+sh scripts/smoke/run-all.sh activity
+```
+
+### Continuous integration
+
+- [**CI**](.github/workflows/ci.yml) (every push and pull request): `gofmt`, `go vet`, build, race-enabled tests, `golangci-lint`, a job that applies all migrations to a real PostgreSQL 16, and `redocly lint` of `openapi.yaml`.
+- [**Smoke**](.github/workflows/smoke.yml): starts the compose stack and runs the smoke tests, with and without the `activity-log` profile.
 
 ---
 
