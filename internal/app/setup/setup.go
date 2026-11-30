@@ -29,6 +29,7 @@ import (
 	togglestatus "github.com/ryanpzr/shopping-cart-api/internal/product/features/toggle_status"
 	updateproduct "github.com/ryanpzr/shopping-cart-api/internal/product/features/update_product"
 	productshared "github.com/ryanpzr/shopping-cart-api/internal/product/shared"
+	"github.com/ryanpzr/shopping-cart-api/internal/user/access"
 	adminactivitylog "github.com/ryanpzr/shopping-cart-api/internal/user/features/admin_activity_log"
 	admingetuser "github.com/ryanpzr/shopping-cart-api/internal/user/features/admin_get_user"
 	adminlistusers "github.com/ryanpzr/shopping-cart-api/internal/user/features/admin_list_users"
@@ -36,6 +37,7 @@ import (
 	getme "github.com/ryanpzr/shopping-cart-api/internal/user/features/get_me"
 	updateme "github.com/ryanpzr/shopping-cart-api/internal/user/features/update_me"
 	usershared "github.com/ryanpzr/shopping-cart-api/internal/user/shared"
+	"github.com/ryanpzr/shopping-cart-api/pkg/middleware"
 	"github.com/ryanpzr/shopping-cart-api/pkg/outbox"
 )
 
@@ -99,6 +101,7 @@ func Setup(api *gin.RouterGroup, conn *sql.DB, activityLog activitylogshared.Rep
 
 	route.RegisterRoutes(
 		api,
+		middleware.Auth(access.NewChecker(rpUser)),
 		hdRegister, hdLogin,
 		hdProducts,
 		hdCart,

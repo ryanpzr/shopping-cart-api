@@ -40,10 +40,10 @@ func (u *usecase) Login(ctx context.Context, req LoginRequest) (LoginResponse, e
 		return LoginResponse{}, apperrors.NewUnauthorized("invalid credentials")
 	}
 
-	if user.Status == "banned" {
+	if user.IsBanned() {
 		return LoginResponse{}, apperrors.NewForbidden("user is banned")
 	}
-	if user.Status == "timeout" && user.TimeoutUntil != nil && user.TimeoutUntil.After(time.Now()) {
+	if user.IsInTimeout(time.Now()) {
 		return LoginResponse{}, apperrors.NewForbidden("user is in timeout")
 	}
 
