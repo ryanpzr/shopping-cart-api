@@ -1,0 +1,42 @@
+import type { Ctx } from '../types';
+
+export const PASSWORD = 'Demo-pass-1!';
+
+export interface Account {
+  id: number;
+  email: string;
+  token: string;
+}
+
+/** Registers a fresh client. Emails carry the run id so scenarios can be repeated freely. */
+export async function register(ctx: Ctx, label: string): Promise<Account> {
+  const email = `${label}-${ctx.uid}@demo.test`;
+  const res = await ctx.http('POST', '/auth/register', {
+    body: { name: `Demo ${label}`, email, password: PASSWORD },
+  });
+  ctx.expect(`${label} registered (201)`, res.status, 201);
+  return { id: res.body?.user?.id, email, token: res.body?.token };
+}
+
+export interface NewProduct {
+  title?: string;
+  price?: number;
+  quantity?: number;
+  discount_percentage?: number;
+}
+
+export async function createProduct(ctx: Ctx, token: string, p: NewProduct = {}) {
+  const title = p.title ?? `Demo lamp ${ctx.uid}`;
+  const res = await ctx.http('POST', '/products', {
+    token,
+    body: {
+      title,
+      description: 'Created by the guided demo',
+      price: p.price ?? 25.5,
+      quantity: p.quantity ?? 5,
+      discount_percentage: p.discount_percentage ?? 0,
+    },
+  });
+  ctx.expect('product created (201)', res.status, 201);
+  return { id: res.body?.id as number, title, res };
+}

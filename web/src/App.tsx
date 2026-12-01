@@ -1,9 +1,48 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { scenarios } from './scenarios/definitions';
+import { createHttp } from './scenarios/http';
+import { newRunState, runStep, type RunState } from './scenarios/runner';
+import type { StepResult } from './scenarios/types';
+import { HttpInspector } from './ui/HttpInspector';
+import { ScenarioList, type Selection } from './ui/ScenarioList';
 
 type Tab = 'scenarios' | 'reference';
+type Results = Record<string, Record<string, StepResult>>;
 
 export function App() {
   const [tab, setTab] = useState<Tab>('scenarios');
+  const [results, setResults] = useState<Results>({});
+  const [selected, setSelected] = useState<Selection | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const http = useMemo(() => createHttp(), []);
+  // Each scenario keeps its own run state (tokens, ids) so Reset only affects that scenario.
+  const states = useRef<Record<string, RunState>>({});
+  const stateOf = (id: string) => (states.current[id] ??= newRunState());
+
+  async function execute(scenarioId: string, stepIds: string[]) {
+    const scenario = scenarios.find((s) => s.id === scenarioId)!;
+    setBusy(true);
+    try {
+      for (const stepId of stepIds) {
+        const step = scenario.steps.find((s) => s.id === stepId)!;
+        const result = await runStep(step, http, stateOf(scenarioId));
+        setResults((r) => ({ ...r, [scenarioId]: { ...r[scenarioId], [stepId]: result } }));
+        setSelected({ scenarioId, stepId });
+        if (result.status !== 'pass') break;
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function reset(scenarioId: string) {
+    delete states.current[scenarioId];
+    setResults((r) => ({ ...r, [scenarioId]: {} }));
+    setSelected((s) => (s?.scenarioId === scenarioId ? null : s));
+  }
+
+  const shown = selected ? results[selected.scenarioId]?.[selected.stepId] : undefined;
 
   return (
     <div className="flex h-screen flex-col">
@@ -29,13 +68,26 @@ export function App() {
       {tab === 'scenarios' ? (
         <main className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-2">
           <section className="overflow-auto p-6" aria-label="Scenarios">
-            <p className="text-slate-500">Scenarios will appear here.</p>
+            <ScenarioList
+              scenarios={scenarios}
+              results={results}
+              selected={selected}
+              busy={busy}
+              onSelect={setSelected}
+              onRunStep={(sc, step) => execute(sc, [step])}
+              onRunAll={(sc) => {
+                reset(sc);
+                const ids = scenarios.find((s) => s.id === sc)!.steps.map((s) => s.id);
+                void execute(sc, ids);
+              }}
+              onReset={reset}
+            />
           </section>
           <section
             className="overflow-auto border-l border-slate-200 p-6 dark:border-slate-800"
             aria-label="HTTP inspector"
           >
-            <p className="text-slate-500">Run a step to inspect the request and response.</p>
+            <HttpInspector result={shown} />
           </section>
         </main>
       ) : (
