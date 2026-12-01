@@ -73,8 +73,12 @@ export function ScenarioList({
               {sc.steps.map((step, idx) => {
                 const r = res[step.id];
                 const isSel = selected?.scenarioId === sc.id && selected.stepId === step.id;
-                // A step needs the state built by the previous ones, so it unlocks in order.
-                const ready = sc.steps.slice(0, idx).every((s) => res[s.id]?.status === 'pass');
+                // A step needs the state built by the previous ones: only the first step, or the next one
+                // still to pass, can run (re-running the first step rebuilds everything).
+                const ready =
+                  idx === 0 ||
+                  (r?.status !== 'pass' &&
+                    sc.steps.slice(0, idx).every((s) => res[s.id]?.status === 'pass'));
                 return (
                   <li
                     key={step.id}

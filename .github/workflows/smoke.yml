@@ -37,6 +37,9 @@ jobs:
           LIVE_API_URL: http://localhost:8080/api/v1
         run: |
           npm ci
+          # demo-seed is a one-shot job that creates the demo admin the scenarios log in as.
+          code=$(timeout 120 docker wait demo_seed_sc) || { echo "demo-seed did not finish"; exit 1; }
+          [ "$code" = "0" ] || { echo "demo-seed exited with $code"; exit 1; }
           up=no
           for i in $(seq 60); do curl -sf "$LIVE_API_URL/products" >/dev/null && { up=yes; break; }; sleep 2; done
           [ "$up" = yes ] || { echo "API is not up"; exit 1; }
