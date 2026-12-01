@@ -24,15 +24,17 @@ A guided tour of the backend: ready-made scenarios run **real API calls** step b
 | 7 | Seller in timeout | same, with a timeout that the admin can lift early |
 | 8 | Activity log | outbox, Debezium, Kafka, MongoDB: events arrive eventually (needs `docker compose --profile activity-log up --build`) |
 
-<!-- Recordings: save them in docs/demo/ and uncomment the lines below.
+**Race for the last unit:** five parallel checkouts for one unit, exactly one wins.
+
 ![Race for the last unit](docs/demo/race.gif)
-![Banned seller keeps no access](docs/demo/banned-seller.gif)
+
+**Banned seller:** the old token stops working at once, the product disappears, and unban restores both without a new login.
+
+![Banned seller](docs/demo/banned-seller.gif)
+
+**Activity log:** the events go through the outbox, Debezium, Kafka and MongoDB, and the admin reads them back.
+
 ![Activity log pipeline](docs/demo/activity-log.gif)
-Suggested takes (about 15 s each, with the inspector visible):
-1. Scenario 4, "Run all": one 201 and four 409 in the inspector, then the stock check.
-2. Scenario 6, "Run all": the old token gets 403, the product turns 404, then unban restores both.
-3. Scenario 8 (activity-log profile): the arrival time of the events in the last checks.
--->
 
 How it works, the tests and the development setup are in [Web demo](#web-demo).
 
