@@ -101,6 +101,34 @@ jobs:
           TEST_DATABASE_URL: postgres://root:12345@localhost:5432/shopping_cart?sslmode=disable
         run: go test -tags integration -count=1 -run Integration ./internal/...
 
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      # The typed client must match openapi.yaml: regenerate and fail on any difference.
+      - name: Generated API types are up to date
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api/schema.d.ts
+
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
   openapi:
     name: OpenAPI
     runs-on: ubuntu-latest

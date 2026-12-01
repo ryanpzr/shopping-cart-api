@@ -1,0 +1,8 @@
+.git
+.dev-flow
+.github
+.env
+.env.*
+!.env.example
+web/node_modules
+web/dist

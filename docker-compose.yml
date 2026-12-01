@@ -15,7 +15,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./db/migrations:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U root -d shopping_cart']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U root -d shopping_cart']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -44,6 +44,35 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # ── Guided web demo (web/) ───────────────────────────────────────────────────
+  # http://localhost:3000 - nginx serves the SPA and proxies /api to the backend (no CORS).
+  web:
+    build:
+      context: ./
+      dockerfile: web/Dockerfile
+      target: web
+    container_name: web_sc
+    restart: always
+    ports:
+      - '3000:80'
+    depends_on:
+      - backend
+
+  # Admins cannot be created through the API: this one-shot job inserts the demo admin
+  # (demo-admin@example.com) used by the demo scenarios. Idempotent.
+  demo-seed:
+    image: postgres:16
+    container_name: demo_seed_sc
+    restart: 'no'
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: 12345
+    volumes:
+      - ./db/seed:/seed:ro
+    command: ['psql', '-v', 'ON_ERROR_STOP=1', '-h', 'db', '-U', 'root', '-d', 'shopping_cart', '-f', '/seed/demo_admin.sql']
 
   # ── Activity log pipeline ────────────────────────────────────────────────────
   # Optional: docker compose --profile activity-log up --build
