@@ -156,7 +156,7 @@ The API will be available at `http://localhost:8080` and the guided web demo at 
 
 ### Web demo
 
-`web/` is a React + Vite + TypeScript SPA that walks through the API with ready-made scenarios. It is served by nginx, which proxies `/api` to the backend, so no CORS is needed. A one-shot `demo-seed` job creates the demo admin, because admins cannot be created through the API: `demo-admin@example.com` / `Demo-admin-pass1!` (local demo only). The typed client is generated from `openapi.yaml` (`npm run gen:api` in `web/`), and the API reference page renders the same spec. For development: `cd web && npm ci && npm run dev` (proxies to `http://localhost:8080`).
+`web/` is a React + Vite + TypeScript SPA that walks through the API with ready-made scenarios. It is served by nginx, which proxies `/api` to the backend, so no CORS is needed. A one-shot `demo-seed` job creates the demo admin, because admins cannot be created through the API: `demo-admin@example.com` / `Demo-admin-pass1!` (local demo only). The typed client is generated from `openapi.yaml` (`npm run gen:api` in `web/`), and the API reference page renders the same spec. The smoke tests empty the `users` table, which removes the demo admin; it comes back on the next `docker compose up`. The first `up` is slower because it also builds the SPA (Node). For development: `cd web && npm ci && npm run dev` (proxies to `http://localhost:8080`).
 
 ### Activity log pipeline
 
