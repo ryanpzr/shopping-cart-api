@@ -1,4 +1,5 @@
 import type { Scenario } from '../types';
+import { activityLog } from './activityLog';
 import { auth } from './auth';
 import { guards } from './guards';
 import { happyPath } from './happyPath';
@@ -14,4 +15,5 @@ export const scenarios: Scenario[] = [
   orderLifecycle,
   bannedSeller,
   timeoutSeller,
+  activityLog,
 ];

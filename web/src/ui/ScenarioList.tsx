@@ -49,6 +49,14 @@ export function ScenarioList({
                 {i + 1}. {sc.title}
               </h2>
               <p className="text-sm text-slate-500">{sc.summary}</p>
+              {sc.requires && (
+                <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                  Needs the {sc.requires} profile:{' '}
+                  <code className="font-mono">
+                    docker compose --profile {sc.requires} up --build
+                  </code>
+                </p>
+              )}
               <div className="mt-2 flex items-center gap-2 text-sm">
                 <button
                   disabled={busy}

@@ -57,6 +57,8 @@ export interface Scenario {
   id: string;
   title: string;
   summary: string;
+  /** Optional infrastructure the scenario needs, shown in the UI and used to skip it in CI. */
+  requires?: 'activity-log';
   steps: Step[];
 }
 
