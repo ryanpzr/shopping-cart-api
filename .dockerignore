@@ -1,0 +1,6 @@
+.git
+.dev-flow
+.github
+.env
+web/node_modules
+web/dist
