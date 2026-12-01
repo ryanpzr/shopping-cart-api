@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { scenarios } from '.';
 
-const specDir = '../sdd/specs';
+const specDir = fileURLToPath(new URL('../../../../sdd/specs', import.meta.url));
 const spec = [
   readFileSync(`${specDir}/business-rules.md`, 'utf8'),
   ...readdirSync(`${specDir}/modules`).map((f) => readFileSync(`${specDir}/modules/${f}`, 'utf8')),

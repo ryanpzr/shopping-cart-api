@@ -8,18 +8,18 @@ export const orderLifecycle: Scenario = {
   steps: [
     {
       id: 'setup',
-      title: 'Buy 2 of 3 units',
-      narrative: 'Checkout creates a pending order and takes the units from the stock (3 -> 1).',
+      title: 'Buy 2 of 5 units',
+      narrative: 'Checkout creates a pending order and takes the units from the stock (5 -> 3).',
       rule: 'BR-CART-005',
       async run(ctx) {
         ctx.vars.seller = await register(ctx, 'seller');
         ctx.vars.buyer = await register(ctx, 'buyer');
         ctx.vars.admin = await loginAdmin(ctx);
-        const p = await createProduct(ctx, ctx.vars.seller.token, { quantity: 3 });
+        const p = await createProduct(ctx, ctx.vars.seller.token, { quantity: 5 });
         ctx.vars.productId = p.id;
         ctx.vars.orderId = await buy(ctx, ctx.vars.buyer.token, p.id, 2);
         const res = await ctx.http('GET', `/products/${p.id}`);
-        ctx.expect('stock 3 -> 1', res.body?.quantity, 1);
+        ctx.expect('stock 5 -> 3', res.body?.quantity, 3);
       },
     },
     {
@@ -35,7 +35,7 @@ export const orderLifecycle: Scenario = {
         ctx.expect('200 OK', res.status, 200);
         ctx.expect('status is cancelled', res.body?.status, 'cancelled');
         const product = await ctx.http('GET', `/products/${ctx.vars.productId}`);
-        ctx.expect('stock is back to 3', product.body?.quantity, 3);
+        ctx.expect('stock is back to 5', product.body?.quantity, 5);
       },
     },
     {
@@ -49,7 +49,7 @@ export const orderLifecycle: Scenario = {
         });
         ctx.expect('409 Conflict', res.status, 409);
         const product = await ctx.http('GET', `/products/${ctx.vars.productId}`);
-        ctx.expect('stock is still 3', product.body?.quantity, 3);
+        ctx.expect('stock is still 5', product.body?.quantity, 5);
       },
     },
     {
@@ -60,7 +60,7 @@ export const orderLifecycle: Scenario = {
       rule: 'BR-ADMIN-ORDER-001',
       async run(ctx) {
         const orderId = await buy(ctx, ctx.vars.buyer.token, ctx.vars.productId, 1);
-        ctx.vars.orderId = orderId;
+        ctx.vars.paidOrderId = orderId;
         const set = (status: string) =>
           ctx.http('PATCH', `/admin/orders/${orderId}/status`, {
             token: ctx.vars.admin,
@@ -80,7 +80,7 @@ export const orderLifecycle: Scenario = {
       narrative: 'Only pending orders can be cancelled by the buyer.',
       rule: 'BR-ORDER-003',
       async run(ctx) {
-        const res = await ctx.http('PATCH', `/orders/${ctx.vars.orderId}/cancel`, {
+        const res = await ctx.http('PATCH', `/orders/${ctx.vars.paidOrderId}/cancel`, {
           token: ctx.vars.buyer.token,
         });
         ctx.expect('409 Conflict', res.status, 409);

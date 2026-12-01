@@ -56,8 +56,8 @@ export async function loginAdmin(ctx: Ctx): Promise<string> {
   return res.body?.token as string;
 }
 
-/** Puts units of a product in the buyer cart and checks out. Returns the order id. */
-export async function buy(ctx: Ctx, token: string, productId: number, quantity = 1) {
+/** Puts units of a product in the buyer cart (expects 200). */
+export async function addToCart(ctx: Ctx, token: string, productId: number, quantity = 1) {
   // The active cart is created on first read, so open it before adding items.
   await ctx.http('GET', '/carts/me', { token });
   const add = await ctx.http('POST', '/carts/me/items', {
@@ -65,7 +65,18 @@ export async function buy(ctx: Ctx, token: string, productId: number, quantity =
     body: { product_id: productId, quantity },
   });
   ctx.expect('item added (200)', add.status, 200);
-  const checkout = await ctx.http('POST', '/carts/me/checkout', { token });
-  ctx.expect('order placed (201)', checkout.status, 201);
-  return checkout.body?.id as number;
+  return add;
+}
+
+/** Checks out the buyer active cart (expects 201). Returns the order id. */
+export async function checkout(ctx: Ctx, token: string) {
+  const res = await ctx.http('POST', '/carts/me/checkout', { token });
+  ctx.expect('order placed (201)', res.status, 201);
+  return res.body?.id as number;
+}
+
+/** Adds the units to the cart and checks out. Returns the order id. */
+export async function buy(ctx: Ctx, token: string, productId: number, quantity = 1) {
+  await addToCart(ctx, token, productId, quantity);
+  return checkout(ctx, token);
 }

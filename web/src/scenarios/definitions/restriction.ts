@@ -1,5 +1,5 @@
 import type { Ctx, Res, Scenario } from '../types';
-import { PASSWORD, createProduct, loginAdmin, register } from './helpers';
+import { PASSWORD, addToCart, checkout, createProduct, loginAdmin, register } from './helpers';
 
 interface Config {
   id: string;
@@ -13,6 +13,7 @@ interface Config {
   expectedStatus: string;
   /** How the restriction is lifted. */
   liftTitle: string;
+  liftNarrative: string;
 }
 
 /**
@@ -39,14 +40,11 @@ function restrictionScenario(c: Config): Scenario {
           ctx.vars.admin = await loginAdmin(ctx);
           const p = await createProduct(ctx, ctx.vars.seller.token, { quantity: 5 });
           ctx.vars.productId = p.id;
-          await ctx.http('GET', '/carts/me', { token: ctx.vars.buyer.token });
-          const add = await ctx.http('POST', '/carts/me/items', {
-            token: ctx.vars.buyer.token,
-            body: { product_id: p.id, quantity: 1 },
-          });
-          ctx.expect('item added (200)', add.status, 200);
+          ctx.vars.productTitle = p.title;
+          await addToCart(ctx, ctx.vars.buyer.token, p.id);
           const read = await ctx.http('GET', productUrl(ctx));
           ctx.expect('the product is public (200)', read.status, 200);
+          ctx.expect('it is in the listing', await listed(ctx), true);
         },
       },
       {
@@ -84,23 +82,23 @@ function restrictionScenario(c: Config): Scenario {
         async run(ctx) {
           const read = await ctx.http('GET', productUrl(ctx));
           ctx.expect('product read: 404', read.status, 404);
-          const list = await ctx.http('GET', `/products?search=${encodeURIComponent('Demo lamp')}`);
-          ctx.expect(
-            'not in the listing',
-            JSON.stringify(list.body).includes(`"id":${ctx.vars.productId},`),
-            false,
-          );
-          const checkout = await ctx.http('POST', '/carts/me/checkout', {
+          ctx.expect('not in the listing anymore', await listed(ctx), false);
+          const other = await register(ctx, 'newcomer');
+          const add = await ctx.http('POST', '/carts/me/items', {
+            token: other.token,
+            body: { product_id: ctx.vars.productId, quantity: 1 },
+          });
+          ctx.expect('nobody can add it to a cart: 404', add.status, 404);
+          const out = await ctx.http('POST', '/carts/me/checkout', {
             token: ctx.vars.buyer.token,
           });
-          ctx.expect('the buyer cannot check out: 409', checkout.status, 409);
+          ctx.expect('the buyer who had it in the cart cannot check out: 409', out.status, 409);
         },
       },
       {
         id: 'lift',
         title: c.liftTitle,
-        narrative:
-          'Access and products come back without a new login and without touching the products: the old token works again and the buyer can finally check out.',
+        narrative: c.liftNarrative,
         rule: 'BR-ADMIN-005',
         async run(ctx) {
           const lift = await ctx.http('PATCH', `/admin/users/${ctx.vars.seller.id}/unban`, {
@@ -112,18 +110,23 @@ function restrictionScenario(c: Config): Scenario {
           ctx.expect('the old token works again: 200', me.status, 200);
           const read = await ctx.http('GET', productUrl(ctx));
           ctx.expect('the product is back: 200', read.status, 200);
-          const orderId = await buyAgain(ctx);
-          ctx.expect('the buyer checks out (order id)', typeof orderId, 'number');
+          await checkout(ctx, ctx.vars.buyer.token);
+          const stock = await ctx.http('GET', productUrl(ctx));
+          ctx.expect('the sale went through: stock 5 -> 4', stock.body?.quantity, 4);
         },
       },
     ],
   };
 }
 
-async function buyAgain(ctx: Ctx) {
-  const checkout = await ctx.http('POST', '/carts/me/checkout', { token: ctx.vars.buyer.token });
-  ctx.expect('checkout: 201', checkout.status, 201);
-  return checkout.body?.id as number;
+/** Is the scenario product in the public listing? Searches by its unique title. */
+async function listed(ctx: Ctx) {
+  const res = await ctx.http(
+    'GET',
+    `/products?search=${encodeURIComponent(ctx.vars.productTitle)}`,
+  );
+  ctx.expect('listing answers 200', res.status, 200);
+  return (res.body?.data ?? []).some((p: { id: number }) => p.id === ctx.vars.productId);
 }
 
 export const bannedSeller = restrictionScenario({
@@ -137,6 +140,8 @@ export const bannedSeller = restrictionScenario({
     ctx.http('PATCH', `/admin/users/${ctx.vars.seller.id}/ban`, { token: ctx.vars.admin }),
   expectedStatus: 'banned',
   liftTitle: 'The admin lifts the ban',
+  liftNarrative:
+    'Unban restores access and the products without a new login and without touching the products: the old token works again and the buyer can finally check out.',
 });
 
 export const timeoutSeller = restrictionScenario({
@@ -154,4 +159,6 @@ export const timeoutSeller = restrictionScenario({
     }),
   expectedStatus: 'timeout',
   liftTitle: 'The admin removes the timeout early',
+  liftNarrative:
+    'The same unban endpoint also clears timeout_until, so the restriction ends before the hour is up: the old token works again, the products come back and the buyer can check out.',
 });

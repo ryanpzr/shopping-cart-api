@@ -1,5 +1,5 @@
 import type { Scenario } from '../types';
-import { createProduct, register } from './helpers';
+import { addToCart, createProduct, register } from './helpers';
 
 const BUYERS = 5;
 
@@ -21,12 +21,7 @@ export const lastUnit: Scenario = {
         ctx.vars.buyers = [];
         for (let i = 1; i <= BUYERS; i++) {
           const buyer = await register(ctx, `racer${i}`);
-          await ctx.http('GET', '/carts/me', { token: buyer.token });
-          const add = await ctx.http('POST', '/carts/me/items', {
-            token: buyer.token,
-            body: { product_id: p.id, quantity: 1 },
-          });
-          ctx.expect(`racer ${i} added the item (200)`, add.status, 200);
+          await addToCart(ctx, buyer.token, p.id);
           ctx.vars.buyers.push(buyer);
         }
       },
