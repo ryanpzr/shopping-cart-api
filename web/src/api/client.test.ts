@@ -12,9 +12,10 @@ describe('createApi', () => {
     );
     const api = createApi('http://localhost/api/v1', fetchMock as typeof fetch);
 
-    const { response } = await api.GET('/products', {});
+    const { data, response } = await api.GET('/products', {});
 
     expect(response.status).toBe(200);
+    expect(data).toEqual({ items: [], page: 1 });
     expect(fetchMock).toHaveBeenCalledOnce();
     const req = fetchMock.mock.calls[0][0];
     expect(req.method).toBe('GET');
