@@ -14,7 +14,7 @@ permissions:
 jobs:
   core:
     name: Core (auth, users, products, cart, orders)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +45,21 @@ jobs:
           [ "$up" = yes ] || { echo "API is not up"; exit 1; }
           npm run test:live
 
+      # The same scenarios, driven through the real UI (nginx on :3000) in a browser.
+      - name: Run the UI end-to-end tests (Playwright)
+        working-directory: web
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
+      - name: Upload the Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces-core
+          path: web/test-results
+          if-no-files-found: ignore
+
       - name: Run the smoke tests
         run: sh scripts/smoke/run-all.sh core
 
@@ -58,7 +73,7 @@ jobs:
 
   activity-log:
     name: Activity log pipeline (outbox, Debezium, Kafka, MongoDB)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -74,6 +89,36 @@ jobs:
 
       - name: Run the activity log smoke test
         run: sh scripts/smoke/run-all.sh activity
+
+      # The activity-log demo scenario, after the smoke (which compares the outbox with MongoDB
+      # and so needs a stack without other traffic), through the API and through the UI.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Run the activity-log demo scenario (API and UI)
+        working-directory: web
+        env:
+          LIVE_API_URL: http://localhost:8080/api/v1
+          LIVE_ACTIVITY: '1'
+          E2E_SCENARIOS: activity-log
+        run: |
+          npm ci
+          code=$(timeout 120 docker wait demo_seed_sc) || { echo "demo-seed did not finish"; exit 1; }
+          [ "$code" = "0" ] || { echo "demo-seed exited with $code"; exit 1; }
+          npx vitest run src/scenarios/live.test.ts -t "Activity log"
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
+      - name: Upload the Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces-activity-log
+          path: web/test-results
+          if-no-files-found: ignore
 
       - name: Show the logs
         if: failure() || cancelled()

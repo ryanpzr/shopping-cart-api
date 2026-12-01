@@ -80,3 +80,18 @@ export async function buy(ctx: Ctx, token: string, productId: number, quantity =
   await addToCart(ctx, token, productId, quantity);
   return checkout(ctx, token);
 }
+
+/** Polls until check returns a truthy value or the time is up. Returns the last value. */
+export async function waitFor<T>(
+  check: () => Promise<T>,
+  done: (value: T) => boolean,
+  { timeoutMs = 60_000, intervalMs = 1_500 } = {},
+): Promise<{ value: T; ms: number }> {
+  const started = Date.now();
+  let value = await check();
+  while (!done(value) && Date.now() - started < timeoutMs) {
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    value = await check();
+  }
+  return { value, ms: Date.now() - started };
+}
