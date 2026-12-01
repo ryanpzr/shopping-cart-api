@@ -5,6 +5,37 @@
 
 REST API for a marketplace-style shopping cart, built with Go and Gin on PostgreSQL. It covers authentication, users, products, cart and checkout, orders, and an admin audit trail built on a transactional outbox with Debezium, Kafka and MongoDB.
 
+## Live demo
+
+```bash
+docker compose up --build      # then open http://localhost:3000
+```
+
+A guided tour of the backend: ready-made scenarios run **real API calls** step by step, with an HTTP inspector beside them (request, response, status, latency, the decoded JWT) and the business rule each step proves (`BR-...`, linked to the [spec](sdd/specs/business-rules.md)). Every step asserts its result, so each scenario is a live test, and the data is unique per run, so you can repeat them. Admin scenarios log in as the demo admin `demo-admin@example.com` / `Demo-admin-pass1!` (created by a one-shot compose job; local demo only).
+
+| # | Scenario | What it shows |
+|---|---|---|
+| 1 | Auth and JWT | register, duplicate email (409 from the UNIQUE constraint), login, wrong password, protected route |
+| 2 | Happy path | sell, search, cart with price snapshot, atomic checkout, stock and order history |
+| 3 | Business guards | own product (403), over stock (409), invalid prices (400), wrong role (403) |
+| 4 | Race for the last unit | 5 parallel checkouts for 1 unit: one 201, four 409, stock 0 (`SELECT ... FOR UPDATE`) |
+| 5 | Order lifecycle | cancel returns the stock, forward-only status machine, no cancelling a paid order |
+| 6 | Banned seller | access lost at once with the old token, products unavailable, restored on unban without a new login |
+| 7 | Seller in timeout | same, with a timeout that the admin can lift early |
+| 8 | Activity log | outbox, Debezium, Kafka, MongoDB: events arrive eventually (needs `docker compose --profile activity-log up --build`) |
+
+<!-- Recordings: save them in docs/demo/ and uncomment the lines below.
+![Race for the last unit](docs/demo/race.gif)
+![Banned seller keeps no access](docs/demo/banned-seller.gif)
+![Activity log pipeline](docs/demo/activity-log.gif)
+Suggested takes (about 15 s each, with the inspector visible):
+1. Scenario 4, "Run all": one 201 and four 409 in the inspector, then the stock check.
+2. Scenario 6, "Run all": the old token gets 403, the product turns 404, then unban restores both.
+3. Scenario 8 (activity-log profile): the arrival time of the events in the last checks.
+-->
+
+How it works, the tests and the development setup are in [Web demo](#web-demo).
+
 ## Tech Stack
 
 - **Language:** Go 1.24
@@ -158,18 +189,7 @@ The API will be available at `http://localhost:8080` and the guided web demo at 
 
 Open `http://localhost:3000` after `docker compose up --build`. It is a guided demo of the backend: a list of scenarios that run **real API calls** step by step, with an HTTP inspector next to them (request, response, status, latency, the decoded JWT) and the business rule each step proves (`BR-...`, linked to [the spec](sdd/specs/business-rules.md)). Every step asserts its result, so each scenario is a live test. Data is unique per run, so scenarios can be repeated freely.
 
-| # | Scenario | What it shows |
-|---|---|---|
-| 1 | Auth and JWT | register, duplicate email (409 from the UNIQUE constraint), login, wrong password, protected route |
-| 2 | Happy path | sell, search, cart with price snapshot, atomic checkout, stock and order history |
-| 3 | Business guards | own product (403), over stock (409), invalid prices (400), wrong role (403) |
-| 4 | Race for the last unit | 5 parallel checkouts for 1 unit: one 201, four 409, stock 0 (`SELECT ... FOR UPDATE`) |
-| 5 | Order lifecycle | cancel returns the stock, forward-only status machine, no cancelling a paid order |
-| 6 | Banned seller | access lost at once with the old token, products unavailable, restored on unban without a new login |
-| 7 | Seller in timeout | same, with a timeout that the admin can lift early |
-| 8 | Activity log | outbox, Debezium, Kafka, MongoDB: events arrive eventually (needs `--profile activity-log`) |
-
-There is also an API reference page (Redoc over the same `openapi.yaml`).
+The scenarios are listed in [Live demo](#live-demo) at the top. There is also an API reference page (Redoc over the same `openapi.yaml`).
 
 - **Demo admin:** admins cannot be created through the API, so a one-shot `demo-seed` job inserts `demo-admin@example.com` / `Demo-admin-pass1!` (local demo only). The smoke tests empty the `users` table, which removes it; it comes back on the next `docker compose up`.
 - **How it is served:** nginx serves the SPA and proxies `/api` to the backend (same origin, no CORS). The first `up` is slower because it also builds the SPA (Node 20).

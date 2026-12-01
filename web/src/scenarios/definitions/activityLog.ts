@@ -1,10 +1,12 @@
+import type { components } from '../../api/schema';
 import type { Scenario } from '../types';
 import { PASSWORD, createProduct, loginAdmin, register, waitFor } from './helpers';
 
-interface Entry {
-  event_type: string;
-  metadata?: { product_id?: number };
-}
+// Shapes from the generated OpenAPI types, so a contract change breaks tsc.
+type Entry = components['schemas']['ActivityLogEntry'];
+type Log = components['schemas']['ActivityLogResponse'];
+
+const ARRIVAL_TIMEOUT_MS = 60_000;
 
 export const activityLog: Scenario = {
   id: 'activity-log',
@@ -43,7 +45,8 @@ export const activityLog: Scenario = {
           });
         const { value: res, ms } = await waitFor(
           read,
-          (r) => r.status !== 200 || r.body?.total >= 2,
+          (r) => r.status !== 200 || ((r.body as Log).total ?? 0) >= 2,
+          { timeoutMs: ARRIVAL_TIMEOUT_MS },
         );
         ctx.expect(
           'the activity log answers 200 (start it with: docker compose --profile activity-log up)',
@@ -53,7 +56,11 @@ export const activityLog: Scenario = {
         ctx.expect('both events arrived', res.body?.total, 2);
         const types = ((res.body?.data ?? []) as Entry[]).map((e) => e.event_type).sort();
         ctx.expect('login and product_created', types.join(','), 'login,product_created');
-        ctx.expect(`arrived in ${(ms / 1000).toFixed(1)} s (under 60 s)`, ms < 60_000, true);
+        ctx.expect(
+          `arrived in ${(ms / 1000).toFixed(1)} s (under ${ARRIVAL_TIMEOUT_MS / 1000} s)`,
+          ms < ARRIVAL_TIMEOUT_MS,
+          true,
+        );
       },
     },
     {
@@ -87,15 +94,27 @@ export const activityLog: Scenario = {
       id: 'isolation',
       title: 'Each user only has their own events',
       narrative:
-        'The log is keyed by the actor. Another user, who did nothing yet, has an empty history; and a client cannot read any history.',
+        'The log is keyed by the actor. Another user logs in and gets exactly one event of their own, while the first user still has exactly two; and a client cannot read any history.',
       rule: 'BR-ADMIN-006',
       async run(ctx) {
         const other = await register(ctx, 'bystander');
-        const res = await ctx.http('GET', `/admin/users/${other.id}/activity`, {
+        const login = await ctx.http('POST', '/auth/login', {
+          body: { email: other.email, password: PASSWORD },
+        });
+        ctx.expect('bystander login: 200', login.status, 200);
+        const readOther = () =>
+          ctx.http('GET', `/admin/users/${other.id}/activity`, { token: ctx.vars.admin });
+        const { value: res } = await waitFor(
+          readOther,
+          (r) => r.status !== 200 || ((r.body as Log).total ?? 0) >= 1,
+          { timeoutMs: ARRIVAL_TIMEOUT_MS },
+        );
+        ctx.expect('200 OK', res.status, 200);
+        ctx.expect('the bystander has exactly one event', (res.body as Log).total, 1);
+        const actor = await ctx.http('GET', `/admin/users/${ctx.vars.actor.id}/activity`, {
           token: ctx.vars.admin,
         });
-        ctx.expect('200 OK', res.status, 200);
-        ctx.expect('empty history', res.body?.total, 0);
+        ctx.expect('the first user still has exactly two', (actor.body as Log).total, 2);
         const client = await ctx.http('GET', `/admin/users/${ctx.vars.actor.id}/activity`, {
           token: ctx.vars.actor.token,
         });

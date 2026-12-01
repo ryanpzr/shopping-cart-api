@@ -18,10 +18,12 @@ for (const scenario of scenarios) {
       timeout: 100_000,
     });
     // The inspector shows the last step that ran.
-    await expect(page.getByRole('region', { name: 'HTTP inspector' })).toContainText('/api/v1');
+    const last = scenario.steps[scenario.steps.length - 1];
+    await expect(page.getByRole('region', { name: 'HTTP inspector' })).toContainText(last.title);
   });
 }
 
+// The Redoc bundle comes from a CDN (docs.html), so this is the one test that needs the internet.
 test('the API reference page renders the OpenAPI spec', async ({ page }) => {
   test.skip(onlyActivity, 'only needed once');
   await page.goto('/');
