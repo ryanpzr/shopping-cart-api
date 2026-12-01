@@ -3,11 +3,12 @@ import type { CallRecord, Check, Ctx, Http, Scenario, Step, StepResult } from '.
 export interface RunState {
   vars: Ctx['vars'];
   uid: string;
+  seq: number;
 }
 
 export function newRunState(): RunState {
   const uid = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  return { vars: {}, uid };
+  return { vars: {}, uid, seq: 0 };
 }
 
 /** Runs one step, recording every HTTP call and every check it makes. */
@@ -34,6 +35,7 @@ export async function runStep(step: Step, http: Http, state: RunState): Promise<
     http: recording,
     vars: state.vars,
     uid: state.uid,
+    fresh: () => `${state.uid}-${++state.seq}`,
     expect(label, actual, expected) {
       checks.push({ label, expected, actual, ok: Object.is(actual, expected) });
     },

@@ -38,6 +38,8 @@ export interface Ctx {
   vars: Record<string, any>;
   /** Unique per run, so scenarios never collide with data from a previous run. */
   uid: string;
+  /** A new unique token on every call, so a step that creates data can be re-run. */
+  fresh: () => string;
   expect: (label: string, actual: unknown, expected: unknown) => void;
 }
 

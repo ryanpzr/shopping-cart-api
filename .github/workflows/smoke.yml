@@ -34,11 +34,13 @@ jobs:
       - name: Run the web demo scenarios against the stack
         working-directory: web
         env:
-          API_URL: http://localhost:8080/api/v1
+          LIVE_API_URL: http://localhost:8080/api/v1
         run: |
-          for i in $(seq 60); do curl -sf "$API_URL/products" >/dev/null && break; sleep 2; done
           npm ci
-          npx vitest run src/scenarios/live.test.ts
+          up=no
+          for i in $(seq 60); do curl -sf "$LIVE_API_URL/products" >/dev/null && { up=yes; break; }; sleep 2; done
+          [ "$up" = yes ] || { echo "API is not up"; exit 1; }
+          npm run test:live
 
       - name: Run the smoke tests
         run: sh scripts/smoke/run-all.sh core

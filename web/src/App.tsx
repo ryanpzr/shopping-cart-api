@@ -1,10 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { scenarios } from './scenarios/definitions';
 import { createHttp } from './scenarios/http';
-import { newRunState, runStep, type RunState } from './scenarios/runner';
+import { newRunState, runScenario, runStep, type RunState } from './scenarios/runner';
 import type { StepResult } from './scenarios/types';
 import { HttpInspector } from './ui/HttpInspector';
 import { ScenarioList, type Selection } from './ui/ScenarioList';
+
+const scenarioById = (id: string) => scenarios.find((s) => s.id === id)!;
 
 type Tab = 'scenarios' | 'reference';
 type Results = Record<string, Record<string, StepResult>>;
@@ -20,20 +22,35 @@ export function App() {
   const states = useRef<Record<string, RunState>>({});
   const stateOf = (id: string) => (states.current[id] ??= newRunState());
 
-  async function execute(scenarioId: string, stepIds: string[]) {
-    const scenario = scenarios.find((s) => s.id === scenarioId)!;
+  async function withBusy(work: () => Promise<void>) {
     setBusy(true);
     try {
-      for (const stepId of stepIds) {
-        const step = scenario.steps.find((s) => s.id === stepId)!;
-        const result = await runStep(step, http, stateOf(scenarioId));
-        setResults((r) => ({ ...r, [scenarioId]: { ...r[scenarioId], [stepId]: result } }));
-        setSelected({ scenarioId, stepId });
-        if (result.status !== 'pass') break;
-      }
+      await work();
     } finally {
       setBusy(false);
     }
+  }
+
+  function record(scenarioId: string, stepId: string, result: StepResult) {
+    setResults((r) => ({ ...r, [scenarioId]: { ...r[scenarioId], [stepId]: result } }));
+    setSelected({ scenarioId, stepId });
+  }
+
+  function runOne(scenarioId: string, stepId: string) {
+    const step = scenarioById(scenarioId).steps.find((s) => s.id === stepId);
+    if (!step) return;
+    void withBusy(async () =>
+      record(scenarioId, stepId, await runStep(step, http, stateOf(scenarioId))),
+    );
+  }
+
+  function runAll(scenarioId: string) {
+    reset(scenarioId);
+    void withBusy(async () => {
+      await runScenario(scenarioById(scenarioId), http, stateOf(scenarioId), (stepId, result) =>
+        record(scenarioId, stepId, result),
+      );
+    });
   }
 
   function reset(scenarioId: string) {
@@ -43,6 +60,9 @@ export function App() {
   }
 
   const shown = selected ? results[selected.scenarioId]?.[selected.stepId] : undefined;
+  const shownStep = selected
+    ? scenarioById(selected.scenarioId).steps.find((s) => s.id === selected.stepId)
+    : undefined;
 
   return (
     <div className="flex h-screen flex-col">
@@ -74,12 +94,8 @@ export function App() {
               selected={selected}
               busy={busy}
               onSelect={setSelected}
-              onRunStep={(sc, step) => execute(sc, [step])}
-              onRunAll={(sc) => {
-                reset(sc);
-                const ids = scenarios.find((s) => s.id === sc)!.steps.map((s) => s.id);
-                void execute(sc, ids);
-              }}
+              onRunStep={runOne}
+              onRunAll={runAll}
               onReset={reset}
             />
           </section>
@@ -87,7 +103,7 @@ export function App() {
             className="overflow-auto border-l border-slate-200 p-6 dark:border-slate-800"
             aria-label="HTTP inspector"
           >
-            <HttpInspector result={shown} />
+            <HttpInspector step={shownStep} result={shown} />
           </section>
         </main>
       ) : (

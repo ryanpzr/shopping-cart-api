@@ -13,7 +13,7 @@ export const auth: Scenario = {
         'A new account is created with the default role (client) and a JWT comes back right away. The password is stored as a bcrypt hash and never returned.',
       rule: 'BR-AUTH-001',
       async run(ctx) {
-        const email = `auth-${ctx.uid}@demo.test`;
+        const email = `auth-${ctx.fresh()}@demo.test`;
         const res = await ctx.http('POST', '/auth/register', {
           body: { name: 'Demo Auth', email, password: PASSWORD },
         });
@@ -68,9 +68,10 @@ export const auth: Scenario = {
         });
         ctx.expect('wrong password: 401', wrong.status, 401);
         const unknown = await ctx.http('POST', '/auth/login', {
-          body: { email: `nobody-${ctx.uid}@demo.test`, password: PASSWORD },
+          body: { email: `nobody-${ctx.fresh()}@demo.test`, password: PASSWORD },
         });
         ctx.expect('unknown email: 401', unknown.status, 401);
+        ctx.expect('the error has a message', typeof wrong.body?.error, 'string');
         ctx.expect('same error message', unknown.body?.error, wrong.body?.error);
       },
     },

@@ -1,4 +1,8 @@
+import type { components } from '../../api/schema';
 import type { Ctx } from '../types';
+
+// Response shapes come from the generated OpenAPI types, so a contract change breaks tsc.
+type AuthResponse = components['schemas']['AuthResponse'];
 
 export const PASSWORD = 'Demo-pass-1!';
 
@@ -10,12 +14,13 @@ export interface Account {
 
 /** Registers a fresh client. Emails carry the run id so scenarios can be repeated freely. */
 export async function register(ctx: Ctx, label: string): Promise<Account> {
-  const email = `${label}-${ctx.uid}@demo.test`;
+  const email = `${label}-${ctx.fresh()}@demo.test`;
   const res = await ctx.http('POST', '/auth/register', {
     body: { name: `Demo ${label}`, email, password: PASSWORD },
   });
   ctx.expect(`${label} registered (201)`, res.status, 201);
-  return { id: res.body?.user?.id, email, token: res.body?.token };
+  const body = res.body as AuthResponse | null;
+  return { id: body?.user?.id as number, email, token: body?.token as string };
 }
 
 export interface NewProduct {
@@ -26,7 +31,7 @@ export interface NewProduct {
 }
 
 export async function createProduct(ctx: Ctx, token: string, p: NewProduct = {}) {
-  const title = p.title ?? `Demo lamp ${ctx.uid}`;
+  const title = p.title ?? `Demo lamp ${ctx.fresh()}`;
   const res = await ctx.http('POST', '/products', {
     token,
     body: {

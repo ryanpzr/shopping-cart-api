@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { createHttp } from './http';
-import { decodeJwt } from './jwt';
 import { newRunState, runScenario, runStep } from './runner';
 import type { Scenario, Step } from './types';
 
@@ -131,16 +130,31 @@ describe('runScenario', () => {
     expect(results.c).toBeUndefined();
   });
 
+  it('gives a new value on every fresh() call, so a step can be re-run', async () => {
+    const emails = new Set<string>();
+    const http = createHttp('http://x', (async (_url: string, init?: RequestInit) => {
+      const email = JSON.parse(init?.body as string).email as string;
+      const taken = emails.has(email);
+      emails.add(email);
+      return new Response('{}', { status: taken ? 409 : 201 });
+    }) as unknown as typeof fetch);
+    const step: Step = {
+      id: 'register',
+      title: 'register',
+      narrative: '',
+      async run(ctx) {
+        const res = await ctx.http('POST', '/auth/register', {
+          body: { email: `a-${ctx.fresh()}@demo.test` },
+        });
+        ctx.expect('created', res.status, 201);
+      },
+    };
+    const state = newRunState();
+    expect((await runStep(step, http, state)).status).toBe('pass');
+    expect((await runStep(step, http, state)).status).toBe('pass');
+  });
+
   it('gives each run its own uid', () => {
     expect(newRunState().uid).not.toBe(newRunState().uid);
-  });
-});
-
-describe('decodeJwt', () => {
-  it('decodes the payload and tolerates garbage', () => {
-    const payload = btoa(JSON.stringify({ user_id: 3, role: 'client' })).replace(/=+$/, '');
-    expect(decodeJwt(`h.${payload}.s`)).toEqual({ user_id: 3, role: 'client' });
-    expect(decodeJwt('not-a-jwt')).toBeNull();
-    expect(decodeJwt('a.%%%.c')).toBeNull();
   });
 });

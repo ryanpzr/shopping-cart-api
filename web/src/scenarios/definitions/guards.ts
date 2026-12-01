@@ -52,7 +52,7 @@ export const guards: Scenario = {
         'Prices are money.Money (integer cents): three decimals, zero and negative values are rejected with 400, never rounded silently.',
       rule: 'BR-PROD-003',
       async run(ctx) {
-        const base = { title: `Bad ${ctx.uid}`, quantity: 1 };
+        const base = { title: `Bad ${ctx.fresh()}`, quantity: 1 };
         const t = ctx.vars.seller.token;
         const three = await ctx.http('POST', '/products', {
           token: t,

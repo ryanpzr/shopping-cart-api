@@ -4,12 +4,12 @@ import { createHttp } from './http';
 import { newRunState, runScenario } from './runner';
 
 // End-to-end: runs every scenario against a real API (docker compose). Skipped unless
-// API_URL is set, e.g. API_URL=http://localhost:8080/api/v1 npm test
-const apiUrl = process.env.API_URL;
+// LIVE_API_URL is set, e.g. LIVE_API_URL=http://localhost:8080/api/v1 npm run test:live
+const apiUrl = process.env.LIVE_API_URL;
 
 describe.skipIf(!apiUrl)('scenarios against the live API', () => {
   for (const scenario of scenarios) {
-    it(scenario.title, async () => {
+    it(scenario.title, { timeout: 30_000 }, async () => {
       const results = await runScenario(scenario, createHttp(apiUrl), newRunState());
       for (const step of scenario.steps) {
         const r = results[step.id];

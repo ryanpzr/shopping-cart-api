@@ -36,6 +36,9 @@ export function ScenarioList({
 }: Props) {
   return (
     <div className="space-y-6">
+      <p role="status" className="h-4 text-xs text-slate-500">
+        {busy ? 'Running…' : ''}
+      </p>
       {scenarios.map((sc, i) => {
         const res = results[sc.id] ?? {};
         const passed = sc.steps.filter((s) => res[s.id]?.status === 'pass').length;
@@ -61,15 +64,17 @@ export function ScenarioList({
                 >
                   Reset
                 </button>
-                <span className="text-slate-500">
+                <span aria-live="polite" className="text-slate-500">
                   {passed}/{sc.steps.length} steps passed
                 </span>
               </div>
             </header>
             <ol className="space-y-2">
-              {sc.steps.map((step) => {
+              {sc.steps.map((step, idx) => {
                 const r = res[step.id];
                 const isSel = selected?.scenarioId === sc.id && selected.stepId === step.id;
+                // A step needs the state built by the previous ones, so it unlocks in order.
+                const ready = sc.steps.slice(0, idx).every((s) => res[s.id]?.status === 'pass');
                 return (
                   <li
                     key={step.id}
@@ -81,21 +86,28 @@ export function ScenarioList({
                   >
                     <div className="flex items-start gap-2">
                       <span
+                        role="img"
                         aria-label={r ? r.status : 'not run'}
                         className={`w-4 font-bold ${r ? ICON_COLOR[r.status] : 'text-slate-400'}`}
                       >
                         {r ? ICON[r.status] : '•'}
                       </span>
+                      <div className="flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            onClick={() => onSelect({ scenarioId: sc.id, stepId: step.id })}
+                            aria-current={isSel}
+                            className="text-left font-medium hover:underline"
+                          >
+                            {step.title}
+                          </button>
+                          {step.rule && <RuleBadge rule={step.rule} />}
+                        </div>
+                        <p className="mt-1 text-sm text-slate-500">{step.narrative}</p>
+                      </div>
                       <button
-                        onClick={() => onSelect({ scenarioId: sc.id, stepId: step.id })}
-                        className="flex-1 text-left"
-                      >
-                        <span className="font-medium">{step.title}</span>{' '}
-                        {step.rule && <RuleBadge rule={step.rule} />}
-                        <span className="mt-1 block text-sm text-slate-500">{step.narrative}</span>
-                      </button>
-                      <button
-                        disabled={busy}
+                        disabled={busy || !ready}
+                        title={ready ? undefined : 'Run the previous steps first'}
                         onClick={() => onRunStep(sc.id, step.id)}
                         className="rounded border border-slate-300 px-2 py-0.5 text-xs disabled:opacity-50 dark:border-slate-700"
                       >

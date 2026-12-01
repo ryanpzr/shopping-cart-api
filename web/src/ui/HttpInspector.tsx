@@ -1,5 +1,6 @@
-import type { CallRecord, StepResult } from '../scenarios/types';
+import type { CallRecord, Step, StepResult } from '../scenarios/types';
 import { JwtView } from './JwtView';
+import { RuleBadge } from './RuleBadge';
 
 function statusColor(status: number) {
   if (status >= 500) return 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200';
@@ -40,12 +41,21 @@ function Call({ call }: { call: CallRecord }) {
   );
 }
 
-export function HttpInspector({ result }: { result?: StepResult }) {
-  if (!result) {
+export function HttpInspector({ step, result }: { step?: Step; result?: StepResult }) {
+  if (!step || !result) {
     return <p className="text-slate-500">Run a step to inspect the request and response.</p>;
   }
   return (
     <div>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h3 className="font-semibold">{step.title}</h3>
+        {step.rule && (
+          <>
+            <span className="text-xs text-slate-500">rule proven:</span>
+            <RuleBadge rule={step.rule} />
+          </>
+        )}
+      </div>
       {result.error && (
         <p className="mb-3 rounded bg-red-100 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
           {result.error}
