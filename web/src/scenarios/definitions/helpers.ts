@@ -45,3 +45,27 @@ export async function createProduct(ctx: Ctx, token: string, p: NewProduct = {})
   ctx.expect('product created (201)', res.status, 201);
   return { id: res.body?.id as number, title, res };
 }
+
+export const DEMO_ADMIN = { email: 'demo-admin@example.com', password: 'Demo-admin-pass1!' };
+
+/** Logs in as the demo admin, which the compose demo-seed job creates. */
+export async function loginAdmin(ctx: Ctx): Promise<string> {
+  const res = await ctx.http('POST', '/auth/login', { body: DEMO_ADMIN });
+  ctx.expect('demo admin logged in (docker compose up runs demo-seed)', res.status, 200);
+  ctx.expect('the user is an admin', res.body?.user?.role, 'admin');
+  return res.body?.token as string;
+}
+
+/** Puts units of a product in the buyer cart and checks out. Returns the order id. */
+export async function buy(ctx: Ctx, token: string, productId: number, quantity = 1) {
+  // The active cart is created on first read, so open it before adding items.
+  await ctx.http('GET', '/carts/me', { token });
+  const add = await ctx.http('POST', '/carts/me/items', {
+    token,
+    body: { product_id: productId, quantity },
+  });
+  ctx.expect('item added (200)', add.status, 200);
+  const checkout = await ctx.http('POST', '/carts/me/checkout', { token });
+  ctx.expect('order placed (201)', checkout.status, 201);
+  return checkout.body?.id as number;
+}

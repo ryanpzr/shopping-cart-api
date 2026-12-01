@@ -1,5 +1,12 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { scenarios } from '.';
+
+const specDir = '../sdd/specs';
+const spec = [
+  readFileSync(`${specDir}/business-rules.md`, 'utf8'),
+  ...readdirSync(`${specDir}/modules`).map((f) => readFileSync(`${specDir}/modules/${f}`, 'utf8')),
+].join('\n');
 
 // Cheap structural checks that run without an API (the behavior is covered by live.test.ts).
 describe('scenario definitions', () => {
@@ -16,9 +23,13 @@ describe('scenario definitions', () => {
         for (const step of sc.steps) expect(step.narrative.length, step.id).toBeGreaterThan(10);
       });
 
-      it('names rules like BR-XXX-000', () => {
+      it('names rules like BR-XXX-000 that exist in the business rules spec', () => {
         for (const step of sc.steps) {
-          if (step.rule) expect(step.rule, step.id).toMatch(/^BR-[A-Z]+-\d{3}$/);
+          if (!step.rule) continue;
+          expect(step.rule, step.id).toMatch(/^BR-[A-Z]+(-[A-Z]+)*-\d{3}$/);
+          expect(spec, `${step.rule} is not defined in business-rules.md`).toContain(
+            `**${step.rule} —`,
+          );
         }
       });
     });
