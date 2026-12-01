@@ -37,8 +37,18 @@ export function App() {
   }
 
   function runOne(scenarioId: string, stepId: string) {
-    const step = scenarioById(scenarioId).steps.find((s) => s.id === stepId);
-    if (!step) return;
+    const steps = scenarioById(scenarioId).steps;
+    const idx = steps.findIndex((s) => s.id === stepId);
+    if (idx < 0) return;
+    const step = steps[idx];
+    // Re-running a step rebuilds the state the later steps depend on, so their results are stale.
+    const stale = new Set(steps.slice(idx + 1).map((s) => s.id));
+    setResults((r) => ({
+      ...r,
+      [scenarioId]: Object.fromEntries(
+        Object.entries(r[scenarioId] ?? {}).filter(([id]) => !stale.has(id)),
+      ),
+    }));
     void withBusy(async () =>
       record(scenarioId, stepId, await runStep(step, http, stateOf(scenarioId))),
     );
